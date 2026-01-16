@@ -5,6 +5,10 @@
   optimizer = true
   optimizer_runs = 999999
 
+remappings = [
+  "@solady/=lib/solady/src/",
+]
+
 [fmt]
   single_line_statement_blocks = "single"
   sort_imports = true
