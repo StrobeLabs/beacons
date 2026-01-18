@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IVerifierAdapter} from "./IVerifierAdapter.sol";
 import {IIndexComputer} from "./IIndexComputer.sol";
+import {IVerifierAdapter} from "./IVerifierAdapter.sol";
 
 /// @title IBeacon
 /// @notice Interface that beacons implement.

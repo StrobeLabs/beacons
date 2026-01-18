@@ -2,8 +2,8 @@
 pragma solidity 0.8.30;
 
 import {IBeacon} from "../interfaces/IBeacon.sol";
-import {IVerifierAdapter} from "../interfaces/IVerifierAdapter.sol";
 import {IIndexComputer} from "../interfaces/IIndexComputer.sol";
+import {IVerifierAdapter} from "../interfaces/IVerifierAdapter.sol";
 import {Ownable} from "solady/auth/Ownable.sol";
 
 /// @title BaseBeacon
