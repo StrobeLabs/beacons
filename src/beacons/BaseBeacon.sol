@@ -22,10 +22,13 @@ contract BaseBeacon is IBeacon, Ownable {
     mapping(bytes encodedInputs => bool used) public inputsUsed;
 
     /// @notice Initializes the beacon.
-    constructor(address owner, IVerifierAdapter verifierAdapter, IIndexComputer indexComputer) {
+    constructor(address owner, IVerifierAdapter verifierAdapter, IIndexComputer indexComputer, uint256 initialIndex) {
         _initializeOwner(owner);
+        
         _verifierAdapter = verifierAdapter;
         _indexComputer = indexComputer;
+
+        _index = initialIndex;
     }
 
     /// @inheritdoc IBeacon
