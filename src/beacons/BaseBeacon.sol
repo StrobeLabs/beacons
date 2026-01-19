@@ -20,12 +20,11 @@ contract BaseBeacon is IBeacon, Ownable {
     /// @notice Mapping of hashed encoded proofs and inputs that were used to successfully update the index.
     mapping(bytes32 => bool) public proofUsed;
 
-    /// @notice Initializes the beacon.
-    constructor(address owner, IVerifierAdapter verifierAdapter, IIndexComputer indexComputer, uint256 initialIndex) {
+    constructor(address owner, IVerifierAdapter adapter, IIndexComputer computer, uint256 initialIndex) {
         _initializeOwner(owner);
 
-        _verifierAdapter = verifierAdapter;
-        _indexComputer = indexComputer;
+        _verifierAdapter = adapter;
+        _indexComputer = computer;
         _index = initialIndex;
     }
 
@@ -35,7 +34,7 @@ contract BaseBeacon is IBeacon, Ownable {
     }
 
     /// @inheritdoc IBeacon
-    function updateIndex(bytes calldata encodedProof, bytes calldata encodedInputs) public {
+    function updateIndex(bytes calldata encodedProof, bytes calldata encodedInputs) public virtual {
         bytes32 proofInputsHash = EfficientHashLib.hash(abi.encode(encodedProof, encodedInputs));
         if (proofUsed[proofInputsHash]) revert ProofAlreadyUsed();
         proofUsed[proofInputsHash] = true;

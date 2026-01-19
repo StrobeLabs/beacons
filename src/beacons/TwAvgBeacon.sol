@@ -17,7 +17,6 @@ contract TwAvgBeacon is BaseBeacon, ITwAvg {
     /// @notice The state used to track and calculate a time weighted average of index.
     TwAvg.State public twAvgState;
 
-    /// @notice Initializes the beacon and its time weighted average state.
     constructor(
         address owner,
         IVerifierAdapter verifierAdapter,
