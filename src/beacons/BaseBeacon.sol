@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {IBeacon} from "../interfaces/IBeacon.sol";
-import {IIndexComputer} from "../interfaces/IIndexComputer.sol";
+import {IIndexEngine} from "../interfaces/IIndexEngine.sol";
 import {IVerifierAdapter} from "../interfaces/IVerifierAdapter.sol";
 import {EfficientHashLib} from "@solady/utils/EfficientHashLib.sol";
 import {Ownable} from "solady/auth/Ownable.sol";
@@ -14,17 +14,17 @@ contract BaseBeacon is IBeacon, Ownable {
     uint256 private _index;
     /// @notice The current verifier adapter.
     IVerifierAdapter private _verifierAdapter;
-    /// @notice The current index computer.
-    IIndexComputer private _indexComputer;
+    /// @notice The current index engine.
+    IIndexEngine private _indexEngine;
 
     /// @notice Mapping of hashed encoded proofs and inputs that were used to successfully update the index.
     mapping(bytes32 => bool) public proofUsed;
 
-    constructor(address owner, IVerifierAdapter adapter, IIndexComputer computer, uint256 initialIndex) {
+    constructor(address owner, IVerifierAdapter adapter, IIndexEngine engine, uint256 initialIndex) {
         _initializeOwner(owner);
 
         _verifierAdapter = adapter;
-        _indexComputer = computer;
+        _indexEngine = engine;
         _index = initialIndex;
     }
 
@@ -41,7 +41,7 @@ contract BaseBeacon is IBeacon, Ownable {
 
         // this verifier adapter should revert if the proof and inputs pair is invalid
         uint256 measurement = _verifierAdapter.verify(encodedProof, encodedInputs);
-        _index = _indexComputer.nextIndex(_index, measurement);
+        _index = _indexEngine.nextIndex(_index, measurement);
 
         emit IndexUpdated(_index);
     }
@@ -52,8 +52,8 @@ contract BaseBeacon is IBeacon, Ownable {
     }
 
     /// @inheritdoc IBeacon
-    function indexComputer() external view returns (IIndexComputer) {
-        return _indexComputer;
+    function indexEngine() external view returns (IIndexEngine) {
+        return _indexEngine;
     }
 
     /// @inheritdoc IBeacon
@@ -62,7 +62,7 @@ contract BaseBeacon is IBeacon, Ownable {
     }
 
     /// @inheritdoc IBeacon
-    function setIndexComputer(IIndexComputer newIndexComputer) external onlyOwner {
-        _indexComputer = newIndexComputer;
+    function setIndexEngine(IIndexEngine newIndexEngine) external onlyOwner {
+        _indexEngine = newIndexEngine;
     }
 }

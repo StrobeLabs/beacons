@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-/// @title IIndexComputer
-/// @notice Interface that index computers implement.
-interface IIndexComputer {
+/// @title IIndexEngine
+/// @notice Interface that index engines implement.
+interface IIndexEngine {
     /// @notice Computes a beacon's next index value based on the current index and a measurement.
     /// @param index The current index.
     /// @param measurement The measurement.

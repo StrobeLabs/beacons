@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IIndexComputer} from "../interfaces/IIndexComputer.sol";
+import {IIndexEngine} from "../interfaces/IIndexEngine.sol";
 import {ITwAvg} from "../interfaces/ITwAvg.sol";
 import {IVerifierAdapter} from "../interfaces/IVerifierAdapter.sol";
 import {TwAvg} from "../libraries/TwAvg.sol";
@@ -19,11 +19,11 @@ contract TwAvgBeacon is BaseBeacon, ITwAvg {
 
     constructor(
         address owner,
-        IVerifierAdapter verifierAdapter,
-        IIndexComputer indexComputer,
+        IVerifierAdapter adapter,
+        IIndexEngine engine,
         uint256 initialIndex,
         uint16 initialCardinalityCap
-    ) BaseBeacon(owner, verifierAdapter, indexComputer, initialIndex) {
+    ) BaseBeacon(owner, adapter, engine, initialIndex) {
         twAvgState.initialize(block.timestamp.toUint32());
         twAvgState.increaseCardinalityCap(initialCardinalityCap);
     }
