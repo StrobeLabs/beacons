@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IIndexComputer} from "./IIndexComputer.sol";
+import {IIndexEngine} from "./IIndexEngine.sol";
 import {IVerifierAdapter} from "./IVerifierAdapter.sol";
 
 /// @title IBeacon
@@ -29,15 +29,15 @@ interface IBeacon {
     /// @return verifierAdapter The verifier adapter.
     function verifierAdapter() external view returns (IVerifierAdapter verifierAdapter);
 
-    /// @notice Returns the beacon's current index computer.
-    /// @return indexComputer The index computer.
-    function indexComputer() external view returns (IIndexComputer indexComputer);
+    /// @notice Returns the beacon's current index engine.
+    /// @return indexEngine The index engine.
+    function indexEngine() external view returns (IIndexEngine indexEngine);
 
     /// @notice Sets the beacon's verifier adapter.
     /// @param newVerifierAdapter The new verifier adapter.
     function setVerifierAdapter(IVerifierAdapter newVerifierAdapter) external;
 
-    /// @notice Sets the beacon's index computer.
-    /// @param newIndexComputer The new index computer.
-    function setIndexComputer(IIndexComputer newIndexComputer) external;
+    /// @notice Sets the beacon's index engine.
+    /// @param newIndexEngine The new index engine.
+    function setIndexEngine(IIndexEngine newIndexEngine) external;
 }
