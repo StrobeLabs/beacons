@@ -16,7 +16,7 @@ interface IBeacon {
 
     /// @notice Returns the beacon's current index value.
     /// @return index The current index value.
-    function index() external returns (uint256 index);
+    function index() external view returns (uint256 index);
 
     /// @notice Updates the beacon's index value based on a proof and inputs pair.
     /// @param encodedProof The encoded proof of valid index update
@@ -27,11 +27,11 @@ interface IBeacon {
 
     /// @notice Returns the beacon's current verifier adapter.
     /// @return verifierAdapter The verifier adapter.
-    function verifierAdapter() external returns (IVerifierAdapter verifierAdapter);
+    function verifierAdapter() external view returns (IVerifierAdapter verifierAdapter);
 
     /// @notice Returns the beacon's current index computer.
     /// @return indexComputer The index computer.
-    function indexComputer() external returns (IIndexComputer indexComputer);
+    function indexComputer() external view returns (IIndexComputer indexComputer);
 
     /// @notice Sets the beacon's verifier adapter.
     /// @param newVerifierAdapter The new verifier adapter.
