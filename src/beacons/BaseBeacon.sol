@@ -4,7 +4,6 @@ pragma solidity 0.8.30;
 import {IBeacon} from "../interfaces/IBeacon.sol";
 import {IIndexEngine} from "../interfaces/IIndexEngine.sol";
 import {IVerifierAdapter} from "../interfaces/IVerifierAdapter.sol";
-import {EfficientHashLib} from "@solady/utils/EfficientHashLib.sol";
 import {Ownable} from "solady/auth/Ownable.sol";
 
 /// @title BaseBeacon
@@ -16,9 +15,6 @@ contract BaseBeacon is IBeacon, Ownable {
     IVerifierAdapter private _verifierAdapter;
     /// @notice The current index engine.
     IIndexEngine private _indexEngine;
-
-    /// @notice Mapping of hashed encoded proofs and inputs that were used to successfully update the index.
-    mapping(bytes32 => bool) public proofUsed;
 
     constructor(address owner, IVerifierAdapter adapter, IIndexEngine engine, uint256 initialIndex) {
         _initializeOwner(owner);
@@ -34,13 +30,9 @@ contract BaseBeacon is IBeacon, Ownable {
     }
 
     /// @inheritdoc IBeacon
-    function updateIndex(bytes calldata encodedProof, bytes calldata encodedInputs) public virtual {
-        bytes32 proofInputsHash = EfficientHashLib.hash(abi.encode(encodedProof, encodedInputs));
-        if (proofUsed[proofInputsHash]) revert ProofAlreadyUsed();
-        proofUsed[proofInputsHash] = true;
-
+    function updateIndex(bytes calldata proof, bytes calldata inputs) public virtual {
         // this verifier adapter should revert if the proof and inputs pair is invalid
-        uint256 measurement = _verifierAdapter.verify(encodedProof, encodedInputs);
+        uint256 measurement = _verifierAdapter.verify(proof, inputs);
         _index = _indexEngine.nextIndex(_index, measurement);
 
         emit IndexUpdated(_index);
