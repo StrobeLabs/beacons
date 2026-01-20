@@ -29,8 +29,8 @@ contract TwAvgBeacon is BaseBeacon, ITwAvg {
     }
 
     /// @inheritdoc BaseBeacon
-    function updateIndex(bytes calldata encodedProof, bytes calldata encodedInputs) public override {
-        super.updateIndex(encodedProof, encodedInputs);
+    function updateIndex(bytes calldata proof, bytes calldata inputs) public override {
+        super.updateIndex(proof, inputs);
         twAvgState.write(block.timestamp.toUint32(), index());
     }
 

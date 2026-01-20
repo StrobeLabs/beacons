@@ -13,3 +13,9 @@ remappings = [
   single_line_statement_blocks = "single"
   sort_imports = true
   wrap_comments = false
+
+[profile.default.fuzz]
+  runs = 512
+
+[profile.ci.fuzz]
+  runs = 2048
