@@ -8,7 +8,7 @@ import {IIndexEngine} from "../interfaces/IIndexEngine.sol";
 contract Passthrough is IIndexEngine {
     /// @inheritdoc IIndexEngine
     /// @dev measurement will be the next index value.
-    function nextIndex(uint256 index, uint256 measurement) external view returns (uint256) {
+    function nextIndex(uint256, uint256 measurement) external pure returns (uint256) {
         return measurement;
     }
 }
