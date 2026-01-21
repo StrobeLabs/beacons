@@ -6,7 +6,7 @@ import {UINT_Q96, WAD} from "../libraries/Constants.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
-// @title DGBM
+/// @title DGBM
 /// @notice An index engine that updates the index according to a DGBM model.
 contract DGBM is IIndexEngine {
     using FixedPointMathLib for *;
@@ -27,16 +27,13 @@ contract DGBM is IIndexEngine {
     /// @notice Thrown when a measurement is outside [0-1]
     error InvalidMeasurement();
 
-    /// @notice The threshold determining whether a measurement is positive or negative.
-    /// @dev Scaled by 2^96.
+    /// @notice The threshold determining whether a measurement is positive or negative. Scaled by 2^96.
     uint256 public immutable THRESHOLD;
 
-    /// @notice The factor index is multiplied by on a positive measurement
-    /// @dev Scaled by 1e18.
+    /// @notice The factor index is multiplied by on a positive measurement. Scaled by 1e18.
     uint256 public immutable FACTOR_UP;
 
-    /// @notice The factor index is multiplied by on a negative measurement
-    /// @dev Scaled by 1e18.
+    /// @notice The factor index is multiplied by on a negative measurement. Scaled by 1e18.
     uint256 public immutable FACTOR_DOWN;
 
     /// @param threshold The threshold determining whether a measurement is positive or negative. Scaled by 2^96.
