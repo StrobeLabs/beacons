@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import {IBeacon} from "./interfaces/IBeacon.sol";
 import {IBeaconRegistry} from "./interfaces/IBeaconRegistry.sol";
-import {Ownable} from "@solady/auth/Ownable.sol";
+import {Ownable} from "@solady/src/auth/Ownable.sol";
 
 /// @title BeaconRegistry
 /// @notice A registry for beacons
