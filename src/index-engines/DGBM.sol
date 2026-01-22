@@ -2,9 +2,9 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../interfaces/IIndexEngine.sol";
-import {UINT_Q96, WAD} from "../libraries/Constants.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+import {WAD} from "../libraries/Constants.sol";
+import {FixedPointMathLib} from "@solady/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/utils/SafeCastLib.sol";
 
 /// @title DGBM
 /// @notice A Discrete GBM index engine.
@@ -23,7 +23,7 @@ contract DGBM is IIndexEngine {
     /// @notice Thrown when a measurement is outside [0,1]
     error InvalidMeasurement();
 
-    /// @notice The threshold determining whether a measurement is positive or negative. Scaled by 2^96.
+    /// @notice The threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     uint256 public immutable THRESHOLD;
 
     /// @notice The factor index is multiplied by on a positive measurement. Scaled by 1e18.
@@ -31,13 +31,13 @@ contract DGBM is IIndexEngine {
     /// @notice The factor index is multiplied by on a negative measurement. Scaled by 1e18.
     uint256 public immutable FACTOR_DOWN;
 
-    /// @param threshold The threshold determining whether a measurement is positive or negative. Scaled by 2^96.
+    /// @param threshold The threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     /// @param sigmaBase Base log step size per update. Scaled by 1e18.
     /// @param positiveRate The assumed probability of a positive measurement. Used to rebalance up/down step sizes so
     /// the expected log step is ~0 when the observed positive rate matches this value. Scaled by 1e18.
     /// @param scalingFactor A pure multiplier applied to log steps. Does not impact class imbalance. Scaled by 1e18.
     constructor(uint256 threshold, uint256 sigmaBase, uint256 positiveRate, uint256 scalingFactor) {
-        if (threshold > UINT_Q96) revert InvalidThreshold();
+        if (threshold > WAD) revert InvalidThreshold();
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (positiveRate == 0 || positiveRate >= WAD) revert InvalidPositiveRate();
         if (scalingFactor == 0) revert InvalidScalingFactor();
@@ -55,7 +55,7 @@ contract DGBM is IIndexEngine {
 
     /// @inheritdoc IIndexEngine
     function nextIndex(uint256 index, uint256 measurement) external view returns (uint256) {
-        if (measurement > UINT_Q96) revert InvalidMeasurement();
+        if (measurement > WAD) revert InvalidMeasurement();
 
         // nextIndex = index * factor
         // factor = FACTOR_UP   | measurement > THRESHOLD
