@@ -2,9 +2,9 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../interfaces/IIndexEngine.sol";
-import {UINT_Q96, WAD, WEI} from "../libraries/Constants.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+import {WAD, WEI} from "../libraries/Constants.sol";
+import {FixedPointMathLib} from "@solady/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/utils/SafeCastLib.sol";
 
 /// @title LBDGBM
 /// @notice A Logit-Bounded Discrete GBM index engine.
@@ -37,7 +37,7 @@ contract LBDGBM is IIndexEngine {
     /// @notice Upper clamp for inputs to expWad.
     int256 public constant EXP_OVERFLOW = 45e18;
 
-    /// @notice Threshold determining whether a measurement is positive or negative. Scaled by 2^96.
+    /// @notice Threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     uint256 public immutable THRESHOLD;
     /// @notice Steepness of the sigmoid function used to convert between z and index values. Scaled by 1e18.
     int256 public immutable STEEPNESS;
@@ -54,7 +54,7 @@ contract LBDGBM is IIndexEngine {
     /// @notice Internal latent state which is converted to an index value.
     int256 private _z;
 
-    /// @param threshold The threshold determining whether a measurement is positive or negative. Scaled by 2^96.
+    /// @param threshold The threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     /// @param sigmaBase Base z step size per update. Scaled by 1e18.
     /// @param positiveRate The assumed probability of a positive measurement. Used to rebalance up/down step sizes so
     /// the expected step is ~0 when the observed positive rate matches this value. Scaled by 1e18.
@@ -73,7 +73,7 @@ contract LBDGBM is IIndexEngine {
         uint256 upper,
         uint256 initialIndex
     ) {
-        if (threshold > UINT_Q96) revert InvalidThreshold();
+        if (threshold > WAD) revert InvalidThreshold();
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (positiveRate == 0 || positiveRate >= WAD) revert InvalidPositiveRate();
         if (scalingFactor == 0) revert InvalidScalingFactor();
@@ -98,15 +98,8 @@ contract LBDGBM is IIndexEngine {
     }
 
     /// @inheritdoc IIndexEngine
-    function nextIndex(
-        uint256,
-        /*index*/
-        uint256 measurement
-    )
-        external
-        returns (uint256)
-    {
-        if (measurement > UINT_Q96) revert InvalidMeasurement();
+    function nextIndex(uint256, uint256 measurement) external returns (uint256) {
+        if (measurement > WAD) revert InvalidMeasurement();
 
         _z += measurement > THRESHOLD ? STEP_UP : STEP_DOWN;
         return zToIndex(_z);
