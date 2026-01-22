@@ -6,7 +6,7 @@ import {ITwAvg} from "../interfaces/ITwAvg.sol";
 import {IVerifierAdapter} from "../interfaces/IVerifierAdapter.sol";
 import {TwAvg} from "../libraries/TwAvg.sol";
 import {BaseBeacon} from "./BaseBeacon.sol";
-import {SafeCastLib} from "@solady/utils/SafeCastLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title TwAvgBeacon
 /// @notice A beacon that tracks and exposes a time weighted average of its index.

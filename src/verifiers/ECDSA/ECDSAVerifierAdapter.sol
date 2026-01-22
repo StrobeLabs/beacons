@@ -2,9 +2,9 @@
 pragma solidity 0.8.30;
 
 import {IVerifierAdapter} from "../../interfaces/IVerifierAdapter.sol";
-import {ECDSA} from "@solady/utils/ECDSA.sol";
-import {EIP712} from "@solady/utils/EIP712.sol";
-import {EfficientHashLib} from "@solady/utils/EfficientHashLib.sol";
+import {ECDSA} from "@solady/src/utils/ECDSA.sol";
+import {EIP712} from "@solady/src/utils/EIP712.sol";
+import {EfficientHashLib} from "@solady/src/utils/EfficientHashLib.sol";
 
 /// @title ECDSAVerifierAdapter
 /// @notice A verifier that checks if a measurement was signed by a designated signer.

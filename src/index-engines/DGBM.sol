@@ -3,8 +3,8 @@ pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../interfaces/IIndexEngine.sol";
 import {WAD} from "../libraries/Constants.sol";
-import {FixedPointMathLib} from "@solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "@solady/utils/SafeCastLib.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title DGBM
 /// @notice A Discrete GBM index engine.

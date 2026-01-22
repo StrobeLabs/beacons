@@ -6,7 +6,7 @@
   optimizer_runs = 999999
 
 remappings = [
-  "@solady/=lib/solady/src/",
+  "@solady/=lib/solady/",
 ]
 
 [fmt]
