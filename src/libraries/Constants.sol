@@ -5,3 +5,5 @@ pragma solidity 0.8.30;
 uint256 constant UINT_Q96 = 79228162514264337593543950336;
 
 uint256 constant WAD = 1e18;
+
+uint256 constant WEI = 1;
