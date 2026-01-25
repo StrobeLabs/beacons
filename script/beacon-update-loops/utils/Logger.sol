@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {console2} from "forge-std/console2.sol";
-
 /// @title Logger
 /// @notice A contract to write beacon update data to broadcast logs.
 contract Logger {
@@ -18,18 +16,20 @@ contract Logger {
         uint256 twAvgIndex;
     }
 
-    /// @notice The number of updates written.
-    uint256 public updateCount;
+    /// @notice The last beacon update data written.
+    Update public lastUpdate;
+
+    /// @notice Writes the initial beacon data (before any updates) to the broadcast logs.
+    /// @param initialTimestamp The timestamp of beacon creation.
+    /// @param initialIndex The initial index at beacon creation. Scaled by 1e18.
+    /// @param initialTwAvgIndex The initial time weighted average index value at beacon creation. Scaled by 1e18.
+    constructor(uint256 initialTimestamp, uint256 initialIndex, uint256 initialTwAvgIndex) {
+        lastUpdate = Update(initialTimestamp, 0, initialIndex, initialTwAvgIndex);
+    }
 
     /// @notice Writes beacon update data to the broadcast logs.
     /// @param update The beacon update data to write.
     function logUpdate(Update memory update) external {
-        console2.log("Timestamp   :", update.timestamp);
-        console2.log("Measurement : %18e", update.measurement);
-        console2.log("Index       : %18e", update.index);
-        console2.log("TwAvg Index : %18e", update.twAvgIndex);
-        console2.log();
-
-        updateCount++;
+        lastUpdate = update;
     }
 }

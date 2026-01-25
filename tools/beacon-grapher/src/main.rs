@@ -12,9 +12,18 @@ struct BroadcastFile {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Transaction {
+    transaction_type: Option<String>,
+    contract_name: Option<String>,
     function: Option<String>,
     arguments: Option<Vec<String>>,
+}
+
+struct InitialState {
+    timestamp: DateTime<Utc>,
+    index: f64,
+    twavg: f64,
 }
 
 struct DataPoint {
@@ -22,6 +31,18 @@ struct DataPoint {
     measurement: f64,
     index: f64,
     twavg: f64,
+}
+
+fn parse_initial_state(args: &[String]) -> Result<InitialState> {
+    if args.len() != 3 {
+        anyhow::bail!("Expected 3 arguments for Logger constructor, got {}", args.len());
+    }
+    let unix_ts: i64 = args[0].parse().context("parsing initial timestamp")?;
+    Ok(InitialState {
+        timestamp: Utc.timestamp_opt(unix_ts, 0).single().context("invalid timestamp")?,
+        index: args[1].parse::<f64>().context("parsing initial index")? / 1e18,
+        twavg: args[2].parse::<f64>().context("parsing initial twavg")? / 1e18,
+    })
 }
 
 fn parse_tuple(s: &str) -> Result<DataPoint> {
@@ -72,6 +93,19 @@ fn main() -> Result<()> {
     let broadcast: BroadcastFile = serde_json::from_str(&content)
         .context("Failed to parse JSON")?;
 
+    // Find Logger CREATE transaction for initial state
+    let initial_state = broadcast
+        .transactions
+        .iter()
+        .find(|tx| {
+            tx.transaction_type.as_deref() == Some("CREATE")
+                && tx.contract_name.as_deref() == Some("Logger")
+        })
+        .and_then(|tx| tx.arguments.as_ref())
+        .map(|args| parse_initial_state(args))
+        .transpose()?;
+
+    // Parse logUpdate transactions
     let data: Vec<DataPoint> = broadcast
         .transactions
         .iter()
@@ -89,12 +123,28 @@ fn main() -> Result<()> {
         fs::create_dir_all(parent)?;
     }
 
-    // Calculate ranges
-    let t_min = data.iter().map(|d| d.timestamp).min().unwrap();
+    // Calculate time range
+    let t_min = initial_state
+        .as_ref()
+        .map(|s| s.timestamp)
+        .into_iter()
+        .chain(data.iter().map(|d| d.timestamp))
+        .min()
+        .unwrap();
     let t_max = data.iter().map(|d| d.timestamp).max().unwrap();
 
-    let idx_min = data.iter().map(|d| d.index.min(d.twavg)).fold(f64::INFINITY, f64::min);
-    let idx_max = data.iter().map(|d| d.index.max(d.twavg)).fold(f64::NEG_INFINITY, f64::max);
+    let idx_min = initial_state
+        .as_ref()
+        .map(|s| s.index.min(s.twavg))
+        .into_iter()
+        .chain(data.iter().map(|d| d.index.min(d.twavg)))
+        .fold(f64::INFINITY, f64::min);
+    let idx_max = initial_state
+        .as_ref()
+        .map(|s| s.index.max(s.twavg))
+        .into_iter()
+        .chain(data.iter().map(|d| d.index.max(d.twavg)))
+        .fold(f64::NEG_INFINITY, f64::max);
     let idx_margin = (idx_max - idx_min) * 0.1;
 
     // Create the chart
@@ -120,7 +170,11 @@ fn main() -> Result<()> {
 
         chart
             .draw_series(LineSeries::new(
-                data.iter().map(|d| (d.timestamp, d.index)),
+                initial_state
+                    .as_ref()
+                    .map(|s| (s.timestamp, s.index))
+                    .into_iter()
+                    .chain(data.iter().map(|d| (d.timestamp, d.index))),
                 &BLUE,
             ))?
             .label("Index")
@@ -128,7 +182,11 @@ fn main() -> Result<()> {
 
         chart
             .draw_series(LineSeries::new(
-                data.iter().map(|d| (d.timestamp, d.twavg)),
+                initial_state
+                    .as_ref()
+                    .map(|s| (s.timestamp, s.twavg))
+                    .into_iter()
+                    .chain(data.iter().map(|d| (d.timestamp, d.twavg))),
                 &RED,
             ))?
             .label("TwAvg Index")

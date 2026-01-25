@@ -36,10 +36,14 @@ contract BeaconUpdateLoopDGBM is Script, StdCheats {
         TwAvgBeacon beacon = new TwAvgBeacon(OWNER, adapter, engine, INITIAL_INDEX);
         beacon.increaseCardinalityCap(CARDINALITY_CAP);
 
-        vm.broadcast();
-        logger = new Logger();
+        uint256 wadScaledInitialIndex = INITIAL_INDEX.fullMulDiv(WAD, Q96);
+        uint256 wadScaledInitialTwAvgIndex = beacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
+        vm.startBroadcast();
+        logger = new Logger(block.timestamp, wadScaledInitialIndex, wadScaledInitialTwAvgIndex);
 
         for (uint256 i = 0; i < ITERATIONS; i++) {
+            skip(vm.randomUint(MIN_SKIP_INTERVAL, MAX_SKIP_INTERVAL));
+            
             uint256 measurement = vm.randomUint(0, WAD);
             bytes32 digest = adapter.digest(measurement, i);
             (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
@@ -50,11 +54,8 @@ contract BeaconUpdateLoopDGBM is Script, StdCheats {
 
             uint256 wadScaledIndex = beacon.index().fullMulDiv(WAD, Q96);
             uint256 wadScaledTwAvgIndex = beacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
-
-            vm.broadcast();
             logger.logUpdate(Logger.Update(block.timestamp, measurement, wadScaledIndex, wadScaledTwAvgIndex));
-
-            skip(vm.randomUint(MIN_SKIP_INTERVAL, MAX_SKIP_INTERVAL));
         }
+        vm.stopBroadcast();
     }
 }
