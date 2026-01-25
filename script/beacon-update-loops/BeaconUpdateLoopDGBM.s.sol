@@ -27,8 +27,6 @@ contract BeaconUpdateLoopDGBM is Script, StdCheats {
     uint256 public constant MIN_SKIP_INTERVAL = 0;
     uint256 public constant MAX_SKIP_INTERVAL = 1 hours;
 
-    Logger public logger;
-
     function run() public {
         (address signer, uint256 signerPk) = makeAddrAndKey("signer");
         ECDSAVerifierAdapter adapter = new ECDSAVerifierAdapter(signer);
@@ -38,12 +36,13 @@ contract BeaconUpdateLoopDGBM is Script, StdCheats {
 
         uint256 wadScaledInitialIndex = INITIAL_INDEX.fullMulDiv(WAD, Q96);
         uint256 wadScaledInitialTwAvgIndex = beacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
-        vm.startBroadcast();
-        logger = new Logger(block.timestamp, wadScaledInitialIndex, wadScaledInitialTwAvgIndex);
+
+        vm.broadcast();
+        Logger logger = new Logger(block.timestamp, wadScaledInitialIndex, wadScaledInitialTwAvgIndex);
 
         for (uint256 i = 0; i < ITERATIONS; i++) {
             skip(vm.randomUint(MIN_SKIP_INTERVAL, MAX_SKIP_INTERVAL));
-            
+
             uint256 measurement = vm.randomUint(0, WAD);
             bytes32 digest = adapter.digest(measurement, i);
             (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
@@ -54,8 +53,9 @@ contract BeaconUpdateLoopDGBM is Script, StdCheats {
 
             uint256 wadScaledIndex = beacon.index().fullMulDiv(WAD, Q96);
             uint256 wadScaledTwAvgIndex = beacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
+
+            vm.broadcast();
             logger.logUpdate(Logger.Update(block.timestamp, measurement, wadScaledIndex, wadScaledTwAvgIndex));
         }
-        vm.stopBroadcast();
     }
 }

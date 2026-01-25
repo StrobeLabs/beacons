@@ -93,18 +93,6 @@ fn main() -> Result<()> {
     let broadcast: BroadcastFile = serde_json::from_str(&content)
         .context("Failed to parse JSON")?;
 
-    // Find Logger CREATE transaction for initial state
-    let initial_state = broadcast
-        .transactions
-        .iter()
-        .find(|tx| {
-            tx.transaction_type.as_deref() == Some("CREATE")
-                && tx.contract_name.as_deref() == Some("Logger")
-        })
-        .and_then(|tx| tx.arguments.as_ref())
-        .map(|args| parse_initial_state(args))
-        .transpose()?;
-
     // Parse logUpdate transactions
     let data: Vec<DataPoint> = broadcast
         .transactions
@@ -117,6 +105,25 @@ fn main() -> Result<()> {
     if data.is_empty() {
         anyhow::bail!("No logUpdate transactions found");
     }
+
+    // Find Logger CREATE transaction for initial state
+    // Use first data point's timestamp for the initial state (Logger constructor timestamp may be wrong)
+    let first_data_ts = data.iter().map(|d| d.timestamp).min().unwrap();
+    let initial_state = broadcast
+        .transactions
+        .iter()
+        .find(|tx| {
+            tx.transaction_type.as_deref() == Some("CREATE")
+                && tx.contract_name.as_deref() == Some("Logger")
+        })
+        .and_then(|tx| tx.arguments.as_ref())
+        .map(|args| parse_initial_state(args))
+        .transpose()?
+        .map(|mut s| {
+            // Place initial state just before the first data point so it's visible
+            s.timestamp = first_data_ts - chrono::Duration::seconds(1);
+            s
+        });
 
     // Ensure output directory exists
     if let Some(parent) = Path::new(output_path).parent() {
@@ -168,27 +175,29 @@ fn main() -> Result<()> {
             .y_desc("Index Value")
             .draw()?;
 
+        let mut index_points: Vec<_> = initial_state
+            .as_ref()
+            .map(|s| (s.timestamp, s.index))
+            .into_iter()
+            .chain(data.iter().map(|d| (d.timestamp, d.index)))
+            .collect();
+        index_points.sort_by_key(|(t, _)| *t);
+
+        let mut twavg_points: Vec<_> = initial_state
+            .as_ref()
+            .map(|s| (s.timestamp, s.twavg))
+            .into_iter()
+            .chain(data.iter().map(|d| (d.timestamp, d.twavg)))
+            .collect();
+        twavg_points.sort_by_key(|(t, _)| *t);
+
         chart
-            .draw_series(LineSeries::new(
-                initial_state
-                    .as_ref()
-                    .map(|s| (s.timestamp, s.index))
-                    .into_iter()
-                    .chain(data.iter().map(|d| (d.timestamp, d.index))),
-                &BLUE,
-            ))?
+            .draw_series(LineSeries::new(index_points, &BLUE))?
             .label("Index")
             .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], BLUE));
 
         chart
-            .draw_series(LineSeries::new(
-                initial_state
-                    .as_ref()
-                    .map(|s| (s.timestamp, s.twavg))
-                    .into_iter()
-                    .chain(data.iter().map(|d| (d.timestamp, d.twavg))),
-                &RED,
-            ))?
+            .draw_series(LineSeries::new(twavg_points, &RED))?
             .label("TwAvg Index")
             .legend(|(x, y)| PathElement::new(vec![(x, y), (x + 20, y)], RED));
 
