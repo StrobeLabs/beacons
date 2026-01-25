@@ -12,3 +12,7 @@ docs/
 
 # Dotenv file
 .env
+
+# Beacon grapher build and outputs
+tools/*/target/
+tools/beacon-grapher/output/
