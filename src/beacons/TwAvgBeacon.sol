@@ -17,15 +17,10 @@ contract TwAvgBeacon is BaseBeacon, ITwAvg {
     /// @notice The state used to track and calculate a time weighted average of index.
     TwAvg.State public twAvgState;
 
-    constructor(
-        address owner,
-        IVerifierAdapter adapter,
-        IIndexEngine engine,
-        uint256 initialIndex,
-        uint16 initialCardinalityCap
-    ) BaseBeacon(owner, adapter, engine, initialIndex) {
+    constructor(address owner, IVerifierAdapter adapter, IIndexEngine engine, uint256 initialIndex)
+        BaseBeacon(owner, adapter, engine, initialIndex)
+    {
         twAvgState.initialize(block.timestamp.toUint32());
-        twAvgState.increaseCardinalityCap(initialCardinalityCap);
     }
 
     /// @inheritdoc BaseBeacon
