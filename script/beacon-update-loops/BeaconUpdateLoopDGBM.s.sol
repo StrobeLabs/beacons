@@ -5,6 +5,7 @@ import {TwAvgBeacon} from "../../src/beacons/TwAvgBeacon.sol";
 import {DGBM} from "../../src/index-engines/DGBM.sol";
 import {Q96, WAD} from "../../src/libraries/Constants.sol";
 import {ECDSAVerifierAdapter} from "../../src/verifiers/ECDSA/ECDSAVerifierAdapter.sol";
+import {Logger} from "./utils/Logger.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {Script} from "forge-std/Script.sol";
 import {StdCheats} from "forge-std/StdCheats.sol";
@@ -26,12 +27,17 @@ contract BeaconUpdateLoopDGBM is Script, StdCheats {
     uint256 public constant MIN_SKIP_INTERVAL = 0;
     uint256 public constant MAX_SKIP_INTERVAL = 1 hours;
 
+    Logger public logger;
+
     function run() public {
         (address signer, uint256 signerPk) = makeAddrAndKey("signer");
         ECDSAVerifierAdapter adapter = new ECDSAVerifierAdapter(signer);
         DGBM engine = new DGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, SCALING_FACTOR);
         TwAvgBeacon beacon = new TwAvgBeacon(OWNER, adapter, engine, INITIAL_INDEX);
         beacon.increaseCardinalityCap(CARDINALITY_CAP);
+
+        vm.broadcast();
+        logger = new Logger();
 
         for (uint256 i = 0; i < ITERATIONS; i++) {
             uint256 measurement = vm.randomUint(0, WAD);
@@ -42,12 +48,11 @@ contract BeaconUpdateLoopDGBM is Script, StdCheats {
             bytes memory encodedInputs = abi.encode(measurement, i);
             beacon.updateIndex(signature, encodedInputs);
 
-            console2.log("Update      :", i);
-            console2.log("Timestamp   :", block.timestamp);
-            console2.log("Measurement : %18e", measurement);
-            console2.log("Index       : %18e", beacon.index().fullMulDiv(WAD, Q96));
-            console2.log("TwAvg Index : %18e", beacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96));
-            console2.log();
+            uint256 wadScaledIndex = beacon.index().fullMulDiv(WAD, Q96);
+            uint256 wadScaledTwAvgIndex = beacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
+
+            vm.broadcast();
+            logger.logUpdate(Logger.Update(block.timestamp, measurement, wadScaledIndex, wadScaledTwAvgIndex));
 
             skip(vm.randomUint(MIN_SKIP_INTERVAL, MAX_SKIP_INTERVAL));
         }
