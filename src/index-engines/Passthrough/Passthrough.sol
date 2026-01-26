@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IIndexEngine} from "../interfaces/IIndexEngine.sol";
+import {IIndexEngine} from "../../interfaces/IIndexEngine.sol";
 
 /// @title Passthrough
 /// @notice An index engine that outputs the given index value unchanged, with no state-dependent computation.

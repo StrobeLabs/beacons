@@ -2,9 +2,9 @@
 pragma solidity 0.8.30;
 
 import {TwAvgBeacon} from "../../src/beacons/TwAvgBeacon.sol";
-import {CGBM} from "../../src/index-engines/CGBM.sol";
-import {DGBM} from "../../src/index-engines/DGBM.sol";
-import {LBDGBM} from "../../src/index-engines/LBDGBM.sol";
+import {CGBM} from "../../src/index-engines/CGBM/CGBM.sol";
+import {DGBM} from "../../src/index-engines/DGBM/DGBM.sol";
+import {LBDGBM} from "../../src/index-engines/LBDGBM/LBDGBM.sol";
 import {Q96, WAD} from "../../src/libraries/Constants.sol";
 import {ECDSAVerifierAdapter} from "../../src/verifiers/ECDSA/ECDSAVerifierAdapter.sol";
 import {Logger} from "./Logger.sol";
@@ -12,7 +12,6 @@ import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {LibCall} from "@solady/src/utils/LibCall.sol";
 import {Script} from "forge-std/Script.sol";
 import {StdCheats} from "forge-std/StdCheats.sol";
-import {console2} from "forge-std/console2.sol";
 
 contract BeaconUpdateLoop is Script, StdCheats {
     using FixedPointMathLib for uint256;
