@@ -14,5 +14,5 @@ docs/
 .env
 
 # Beacon grapher build and outputs
-tools/*/target/
+tools/beacon-grapher/target/
 tools/beacon-grapher/output/
