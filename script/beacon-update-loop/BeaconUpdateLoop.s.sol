@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {TwAvgBeacon} from "../../src/beacons/TwAvgBeacon.sol";
+import {VerifiableBeacon} from "../../src/core/standalone/verifiable/VerifiableBeacon.sol";
 import {CGBM} from "../../src/index-engines/CGBM/CGBM.sol";
 import {DGBM} from "../../src/index-engines/DGBM/DGBM.sol";
 import {LBDGBM} from "../../src/index-engines/LBDGBM/LBDGBM.sol";
@@ -50,9 +50,9 @@ contract BeaconUpdateLoop is Script, StdCheats {
         LBDGBM lbdgbmEngine =
             new LBDGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, SCALING_FACTOR, STEEPNESS, LOWER, UPPER, INITIAL_INDEX);
 
-        TwAvgBeacon dgbmBeacon = new TwAvgBeacon(OWNER, dgbmAdapter, dgbmEngine, INITIAL_INDEX);
-        TwAvgBeacon cgbmBeacon = new TwAvgBeacon(OWNER, cgbmAdapter, cgbmEngine, INITIAL_INDEX);
-        TwAvgBeacon lbdgbmBeacon = new TwAvgBeacon(OWNER, lbdgbmAdapter, lbdgbmEngine, INITIAL_INDEX);
+        VerifiableBeacon dgbmBeacon = new VerifiableBeacon(OWNER, dgbmAdapter, dgbmEngine, INITIAL_INDEX);
+        VerifiableBeacon cgbmBeacon = new VerifiableBeacon(OWNER, cgbmAdapter, cgbmEngine, INITIAL_INDEX);
+        VerifiableBeacon lbdgbmBeacon = new VerifiableBeacon(OWNER, lbdgbmAdapter, lbdgbmEngine, INITIAL_INDEX);
 
         dgbmBeacon.increaseCardinalityCap(CARDINALITY_CAP);
         cgbmBeacon.increaseCardinalityCap(CARDINALITY_CAP);
