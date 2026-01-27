@@ -4,6 +4,7 @@ import {IBeaconFactory} from "../../../interfaces/IBeaconFactory.sol";
 import {IIndexEngine} from "../../../interfaces/IIndexEngine.sol";
 import {IVerifierAdapter} from "../../../interfaces/IVerifierAdapter.sol";
 import {VerifiableBeacon} from "./VerifiableBeacon.sol";
+import {IBeacon} from "../../../interfaces/IBeacon.sol";
 
 /// @title VerifiableBeaconFactory
 /// @notice A factory for creating VerifiableBeacon instances.
@@ -16,8 +17,9 @@ contract VerifiableBeaconFactory is IBeaconFactory {
     /// @return beacon The newly created beacon.
     function createBeacon(address owner, IVerifierAdapter adapter, IIndexEngine engine, uint256 initialIndex)
         external
-        returns (address beacon)
+        returns (IBeacon beacon)
     {
-        beacon = address(new VerifiableBeacon(owner, adapter, engine, initialIndex));
+        beacon = IBeacon(new VerifiableBeacon(owner, adapter, engine, initialIndex));
+        emit BeaconCreated(beacon);
     }
 }
