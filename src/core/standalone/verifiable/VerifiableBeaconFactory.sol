@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import {IBeacon} from "../../../interfaces/IBeacon.sol";
 import {IBeaconFactory} from "../../../interfaces/IBeaconFactory.sol";
 import {IIndexEngine} from "../../../interfaces/IIndexEngine.sol";
 import {IVerifierAdapter} from "../../../interfaces/IVerifierAdapter.sol";
 import {VerifiableBeacon} from "./VerifiableBeacon.sol";
-import {IBeacon} from "../../../interfaces/IBeacon.sol";
 
 /// @title VerifiableBeaconFactory
 /// @notice A factory for creating VerifiableBeacon instances.
