@@ -6,8 +6,8 @@ import {ICompositeBeacon} from "../../../interfaces/ICompositeBeacon.sol";
 import {IIndexComposer} from "../../../interfaces/IIndexComposer.sol";
 import {ITwAvg} from "../../../interfaces/ITwAvg.sol";
 import {TwAvg} from "../../../libraries/TwAvg.sol";
-import {EnumerableSetLib} from "@solady/src/utils/EnumerableSetLib.sol";
 import {Ownable} from "@solady/src/auth/Ownable.sol";
+import {EnumerableSetLib} from "@solady/src/utils/EnumerableSetLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title CompositeBeacon
