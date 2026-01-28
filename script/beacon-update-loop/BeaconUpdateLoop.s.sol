@@ -4,6 +4,7 @@ pragma solidity 0.8.30;
 import {VerifiableBeacon} from "../../src/core/standalone/verifiable/VerifiableBeacon.sol";
 import {CGBM} from "../../src/index-engines/CGBM/CGBM.sol";
 import {DGBM} from "../../src/index-engines/DGBM/DGBM.sol";
+import {LBCGBM} from "../../src/index-engines/LBCGBM/LBCGBM.sol";
 import {LBDGBM} from "../../src/index-engines/LBDGBM/LBDGBM.sol";
 import {Q96, WAD} from "../../src/libraries/Constants.sol";
 import {ECDSAVerifierAdapter} from "../../src/verifiers/ECDSA/ECDSAVerifierAdapter.sol";
@@ -43,27 +44,35 @@ contract BeaconUpdateLoop is Script, StdCheats {
 
         ECDSAVerifierAdapter dgbmAdapter = new ECDSAVerifierAdapter(signer);
         ECDSAVerifierAdapter cgbmAdapter = new ECDSAVerifierAdapter(signer);
+        ECDSAVerifierAdapter lbcgbmAdapter = new ECDSAVerifierAdapter(signer);
         ECDSAVerifierAdapter lbdgbmAdapter = new ECDSAVerifierAdapter(signer);
 
         DGBM dgbmEngine = new DGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, SCALING_FACTOR);
         CGBM cgbmEngine = new CGBM(SIGMA_BASE, QUADRATIC_POWER_LAW, FLOOR, DECAY, SCALING_FACTOR);
+        LBCGBM lbcgbmEngine = new LBCGBM(
+            SIGMA_BASE, QUADRATIC_POWER_LAW, FLOOR, DECAY, SCALING_FACTOR, STEEPNESS, LOWER, UPPER, INITIAL_INDEX
+        );
         LBDGBM lbdgbmEngine =
             new LBDGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, SCALING_FACTOR, STEEPNESS, LOWER, UPPER, INITIAL_INDEX);
 
         VerifiableBeacon dgbmBeacon = new VerifiableBeacon(OWNER, dgbmAdapter, dgbmEngine, INITIAL_INDEX);
         VerifiableBeacon cgbmBeacon = new VerifiableBeacon(OWNER, cgbmAdapter, cgbmEngine, INITIAL_INDEX);
+        VerifiableBeacon lbcgbmBeacon = new VerifiableBeacon(OWNER, lbcgbmAdapter, lbcgbmEngine, INITIAL_INDEX);
         VerifiableBeacon lbdgbmBeacon = new VerifiableBeacon(OWNER, lbdgbmAdapter, lbdgbmEngine, INITIAL_INDEX);
 
         dgbmBeacon.increaseCardinalityCap(CARDINALITY_CAP);
         cgbmBeacon.increaseCardinalityCap(CARDINALITY_CAP);
+        lbcgbmBeacon.increaseCardinalityCap(CARDINALITY_CAP);
         lbdgbmBeacon.increaseCardinalityCap(CARDINALITY_CAP);
 
         uint256 wadScaledDgbmInitialIndex = dgbmBeacon.index().fullMulDiv(WAD, Q96);
         uint256 wadScaledCgbmInitialIndex = cgbmBeacon.index().fullMulDiv(WAD, Q96);
+        uint256 wadScaledLbcgbmInitialIndex = lbcgbmBeacon.index().fullMulDiv(WAD, Q96);
         uint256 wadScaledLbdgbmInitialIndex = lbdgbmBeacon.index().fullMulDiv(WAD, Q96);
 
         uint256 wadScaledDgbmInitialTwAvgIndex = dgbmBeacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
         uint256 wadScaledCgbmInitialTwAvgIndex = cgbmBeacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
+        uint256 wadScaledLbcgbmInitialTwAvgIndex = lbcgbmBeacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
         uint256 wadScaledLbdgbmInitialTwAvgIndex = lbdgbmBeacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
 
         vm.startBroadcast();
@@ -85,6 +94,15 @@ contract BeaconUpdateLoop is Script, StdCheats {
                 block.timestamp,
                 wadScaledCgbmInitialIndex,
                 wadScaledCgbmInitialTwAvgIndex
+            )
+        );
+        logger.callContract(
+            abi.encodeWithSelector(
+                Logger.initializeBeacon.selector,
+                "LBCGBM",
+                block.timestamp,
+                wadScaledLbcgbmInitialIndex,
+                wadScaledLbcgbmInitialTwAvgIndex
             )
         );
         logger.callContract(
@@ -116,19 +134,28 @@ contract BeaconUpdateLoop is Script, StdCheats {
             bytes memory cgbmEncodedInputs = abi.encode(measurement, i);
             cgbmBeacon.updateIndex(cgbmSignature, cgbmEncodedInputs);
 
+            // LBCGBM
+            bytes32 lbcgbmDigest = lbcgbmAdapter.digest(measurement, i);
+            (uint8 v3, bytes32 r3, bytes32 s3) = vm.sign(signerPk, lbcgbmDigest);
+            bytes memory lbcgbmSignature = abi.encodePacked(r3, s3, v3);
+            bytes memory lbcgbmEncodedInputs = abi.encode(measurement, i);
+            lbcgbmBeacon.updateIndex(lbcgbmSignature, lbcgbmEncodedInputs);
+
             // LBDGBM
             bytes32 lbdgbmDigest = lbdgbmAdapter.digest(measurement, i);
-            (uint8 v3, bytes32 r3, bytes32 s3) = vm.sign(signerPk, lbdgbmDigest);
-            bytes memory lbdgbmSignature = abi.encodePacked(r3, s3, v3);
+            (uint8 v4, bytes32 r4, bytes32 s4) = vm.sign(signerPk, lbdgbmDigest);
+            bytes memory lbdgbmSignature = abi.encodePacked(r4, s4, v4);
             bytes memory lbdgbmEncodedInputs = abi.encode(measurement, i);
             lbdgbmBeacon.updateIndex(lbdgbmSignature, lbdgbmEncodedInputs);
 
             uint256 wadScaledDgbmIndex = dgbmBeacon.index().fullMulDiv(WAD, Q96);
             uint256 wadScaledCgbmIndex = cgbmBeacon.index().fullMulDiv(WAD, Q96);
+            uint256 wadScaledLbcgbmIndex = lbcgbmBeacon.index().fullMulDiv(WAD, Q96);
             uint256 wadScaledLbdgbmIndex = lbdgbmBeacon.index().fullMulDiv(WAD, Q96);
 
             uint256 wadScaledDgbmTwAvgIndex = dgbmBeacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
             uint256 wadScaledCgbmTwAvgIndex = cgbmBeacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
+            uint256 wadScaledLbcgbmTwAvgIndex = lbcgbmBeacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
             uint256 wadScaledLbdgbmTwAvgIndex = lbdgbmBeacon.twAvg(TW_AVG_WINDOW).fullMulDiv(WAD, Q96);
 
             vm.startBroadcast();
@@ -150,6 +177,16 @@ contract BeaconUpdateLoop is Script, StdCheats {
                     measurement,
                     wadScaledCgbmIndex,
                     wadScaledCgbmTwAvgIndex
+                )
+            );
+            logger.callContract(
+                abi.encodeWithSelector(
+                    Logger.logUpdate.selector,
+                    "LBCGBM",
+                    block.timestamp,
+                    measurement,
+                    wadScaledLbcgbmIndex,
+                    wadScaledLbcgbmTwAvgIndex
                 )
             );
             logger.callContract(
