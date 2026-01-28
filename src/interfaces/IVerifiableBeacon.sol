@@ -8,10 +8,6 @@ import {IVerifierAdapter} from "./IVerifierAdapter.sol";
 /// @title IVerifiableBeacon
 /// @notice Interface that verifiable beacons implement.
 interface IVerifiableBeacon is IBeacon {
-    /// @notice Event emitted when the beacon's index is updated.
-    /// @param index The new value of the data stored.
-    event IndexUpdated(uint256 index);
-
     /// @notice Updates the beacon's index value based on a proof and inputs pair.
     /// @param proof The proof of valid index update
     /// @param inputs The corresponding inputs, usually containing data to help update the index

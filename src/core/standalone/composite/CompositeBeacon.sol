@@ -57,6 +57,8 @@ contract CompositeBeacon is ICompositeBeacon, Ownable {
 
         compositeIndex = _indexComposer.compose(beacons, indices);
         twAvgState.write(block.timestamp.toUint32(), compositeIndex);
+
+        emit IndexUpdated(compositeIndex);
     }
 
     /// @inheritdoc ICompositeBeacon
