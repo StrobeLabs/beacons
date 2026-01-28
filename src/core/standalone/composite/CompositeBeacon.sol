@@ -6,6 +6,7 @@ import {ICompositeBeacon} from "../../../interfaces/ICompositeBeacon.sol";
 import {IIndexComposer} from "../../../interfaces/IIndexComposer.sol";
 import {ITwAvg} from "../../../interfaces/ITwAvg.sol";
 import {TwAvg} from "../../../libraries/TwAvg.sol";
+import {EnumerableSetLib} from "@solady/src/utils/EnumerableSetLib.sol";
 import {Ownable} from "@solady/src/auth/Ownable.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
@@ -14,12 +15,10 @@ import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 contract CompositeBeacon is ICompositeBeacon, Ownable {
     using SafeCastLib for uint256;
     using TwAvg for TwAvg.State;
+    using EnumerableSetLib for EnumerableSetLib.AddressSet;
 
     /// @notice The components of the composite beacon.
-    IBeacon[] private _components;
-
-    /// @notice Mapping for O(1) component existence check.
-    mapping(IBeacon => bool) private _isComponent;
+    EnumerableSetLib.AddressSet private _componentSet;
 
     /// @notice The index composer of the composite beacon.
     IIndexComposer private _indexComposer;
@@ -32,33 +31,41 @@ contract CompositeBeacon is ICompositeBeacon, Ownable {
         _indexComposer = composer;
 
         uint256 len = componentBeacons.length;
+        if (len == 0) revert MinimumComponentsRequired();
+        if (!composer.configured(componentBeacons)) revert ComponentNotConfigured();
+
         for (uint256 i = 0; i < len; i++) {
-            IBeacon component = componentBeacons[i];
-            if (_isComponent[component]) revert ComponentAlreadyExists();
-            if (!composer.canAdd(component)) revert ComponentNotConfigured();
-            _isComponent[component] = true;
+            bool added = _componentSet.add(address(componentBeacons[i]));
+            if (!added) revert ComponentAlreadyExists();
         }
-        _components = componentBeacons;
 
         twAvgState.initialize(block.timestamp.toUint32());
+
+        // Validates components are callable and no circular dependencies exist.
+        index();
     }
 
     /// @inheritdoc IBeacon
     function index() public returns (uint256 compositeIndex) {
-        uint256 componentsLength = _components.length;
-        uint256[] memory componentIndices = new uint256[](componentsLength);
+        IBeacon[] memory beacons = components();
+        uint256 len = beacons.length;
+        uint256[] memory indices = new uint256[](len);
 
-        for (uint256 i = 0; i < componentsLength; i++) {
-            componentIndices[i] = _components[i].index();
+        for (uint256 i = 0; i < len; i++) {
+            indices[i] = beacons[i].index();
         }
 
-        compositeIndex = _indexComposer.compose(_components, componentIndices);
+        compositeIndex = _indexComposer.compose(beacons, indices);
         twAvgState.write(block.timestamp.toUint32(), compositeIndex);
     }
 
     /// @inheritdoc ICompositeBeacon
-    function components() external view returns (IBeacon[] memory) {
-        return _components;
+    function components() public view returns (IBeacon[] memory beacons) {
+        address[] memory addresses = _componentSet.values();
+        /// @solidity memory-safe-assembly
+        assembly {
+            beacons := addresses
+        }
     }
 
     /// @inheritdoc ICompositeBeacon
@@ -68,15 +75,12 @@ contract CompositeBeacon is ICompositeBeacon, Ownable {
 
     /// @inheritdoc ICompositeBeacon
     function addComponent(IBeacon component) external onlyOwner {
-        if (_isComponent[component]) revert ComponentAlreadyExists();
-        if (!_indexComposer.canAdd(component)) revert ComponentNotConfigured();
+        if (!_indexComposer.configured(component)) revert ComponentNotConfigured();
 
-        _components.push(component);
-        _isComponent[component] = true;
+        bool added = _componentSet.add(address(component));
+        if (!added) revert ComponentAlreadyExists();
 
         // Validates component is callable and no circular dependencies exist.
-        // Reverts if component is invalid (zero address, no code) or if
-        // calling index() creates infinite recursion.
         index();
 
         emit ComponentAdded(component);
@@ -84,25 +88,18 @@ contract CompositeBeacon is ICompositeBeacon, Ownable {
 
     /// @inheritdoc ICompositeBeacon
     function removeComponent(IBeacon component) external onlyOwner {
-        if (!_isComponent[component]) revert ComponentNotFound();
+        if (_componentSet.length() == 1) revert MinimumComponentsRequired();
 
-        // Find and remove (swap with last element for O(1) removal)
-        uint256 len = _components.length;
-        for (uint256 i = 0; i < len; i++) {
-            if (_components[i] == component) {
-                _components[i] = _components[len - 1];
-                _components.pop();
-                break;
-            }
-        }
+        bool removed = _componentSet.remove(address(component));
+        if (!removed) revert ComponentNotFound();
 
-        _isComponent[component] = false;
         emit ComponentRemoved(component);
     }
 
     /// @notice Sets the index composer for the composite beacon.
     /// @param newIndexComposer The new index composer.
     function setIndexComposer(IIndexComposer newIndexComposer) external onlyOwner {
+        if (!newIndexComposer.configured(components())) revert ComponentNotConfigured();
         _indexComposer = newIndexComposer;
     }
 

@@ -24,6 +24,9 @@ interface ICompositeBeacon is IBeacon {
     /// @notice Thrown when the component is not configured in the index composer.
     error ComponentNotConfigured();
 
+    /// @notice Thrown when removal would leave the composite with no components.
+    error MinimumComponentsRequired();
+
     /// @notice Returns the components of the composite beacon.
     /// @return components The beacons that make up the composite beacon.
     function components() external view returns (IBeacon[] memory components);

@@ -12,10 +12,13 @@ interface IIndexComposer {
     /// @return index The resulting composed index.
     function compose(IBeacon[] memory beacons, uint256[] memory indices) external returns (uint256 index);
 
-    /// @notice Checks if a beacon can be added to a composite using this composer.
-    /// @dev For weighted composers, returns true if beacon has a weight configured.
-    ///      For stateless composers (mean, median, etc.), can always return true.
+    /// @notice Checks if a beacon is configured for use with this composer.
     /// @param beacon The beacon to check.
     /// @return True if the beacon is configured for composition.
-    function canAdd(IBeacon beacon) external view returns (bool);
+    function configured(IBeacon beacon) external view returns (bool);
+
+    /// @notice Checks if all beacons are configured for use with this composer.
+    /// @param beacons The beacons to check.
+    /// @return True if all beacons are configured for composition.
+    function configured(IBeacon[] memory beacons) external view returns (bool);
 }
