@@ -95,6 +95,9 @@ contract CompositeBeacon is ICompositeBeacon, Ownable {
         bool removed = _componentSet.remove(address(component));
         if (!removed) revert ComponentNotFound();
 
+        // Validates remaining components are callable and no circular dependencies exist.
+        index();
+
         emit ComponentRemoved(component);
     }
 
@@ -103,6 +106,8 @@ contract CompositeBeacon is ICompositeBeacon, Ownable {
     function setIndexComposer(IIndexComposer newIndexComposer) external onlyOwner {
         if (!newIndexComposer.configured(components())) revert ComponentNotConfigured();
         _indexComposer = newIndexComposer;
+
+        emit IndexComposerUpdated(newIndexComposer);
     }
 
     /// @inheritdoc ITwAvg

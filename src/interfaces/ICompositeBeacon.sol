@@ -15,6 +15,10 @@ interface ICompositeBeacon is IBeacon {
     /// @param component The beacon that was removed.
     event ComponentRemoved(IBeacon indexed component);
 
+    /// @notice Emitted when the index composer is updated.
+    /// @param newComposer The new index composer.
+    event IndexComposerUpdated(IIndexComposer indexed newComposer);
+
     /// @notice Thrown when attempting to add a component that already exists.
     error ComponentAlreadyExists();
 
