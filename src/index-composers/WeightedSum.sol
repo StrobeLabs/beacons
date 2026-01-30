@@ -33,6 +33,7 @@ contract WeightedSum is IIndexComposer, Ownable {
     }
 
     /// @inheritdoc IIndexComposer
+    /// @dev This function will use zero weights for unconfigured beacons.
     function compose(IBeacon[] memory beacons, uint256[] memory indices) external view returns (uint256 index) {
         uint256 len = beacons.length;
         if (len != indices.length) revert MismatchedLengths();
