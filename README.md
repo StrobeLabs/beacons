@@ -24,7 +24,7 @@ cast wallet import devKey --interactive
 
 ```sh
 just deploy <contract-name> <mainnet|testnet> [constructor-args...]
-# for example: just deploy BeaconRegistry
+# for example: just deploy BeaconRegistry testnet 0x123...
 ```
 
 #### Simulate Updates
