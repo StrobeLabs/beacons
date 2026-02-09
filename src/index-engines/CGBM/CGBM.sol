@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../../interfaces/IIndexEngine.sol";
-import {HALF_WAD, INT_WAD, WAD} from "../../libraries/Constants.sol";
+import {EXP_OVERFLOW, EXP_UNDERFLOW, HALF_WAD, INT_WAD, WAD} from "../../libraries/Constants.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
@@ -22,11 +22,6 @@ contract CGBM is IIndexEngine {
     error InvalidScalingFactor();
     /// @notice Thrown when the measurement is outside [0,1].
     error InvalidMeasurement();
-
-    /// @notice Lower clamp for inputs to expWad.
-    int256 public constant EXP_UNDERFLOW = -20e18;
-    /// @notice Upper clamp for inputs to expWad.
-    int256 public constant EXP_OVERFLOW = 20e18;
 
     /// @notice The base volatility. Scaled by 1e18.
     uint256 public immutable SIGMA_BASE;
@@ -78,7 +73,6 @@ contract CGBM is IIndexEngine {
         DECAY = decay;
         SCALING_FACTOR = scalingFactor;
 
-        // Initialize state following LBCGBM pattern
         mUpWeighted = WAD;
         mDownWeighted = initialSigmaRatio;
         fSqUpWeighted = WAD;
@@ -148,7 +142,6 @@ contract CGBM is IIndexEngine {
 
         // Apply scaling factor
         logReturn = logReturn.sMulWad(SCALING_FACTOR.toInt256());
-
         // Clamp to prevent overflow in expWad
         logReturn = logReturn.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
 

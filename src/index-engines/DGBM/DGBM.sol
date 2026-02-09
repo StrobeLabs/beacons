@@ -76,7 +76,6 @@ contract DGBM is IIndexEngine {
     /// @inheritdoc IIndexEngine
     function nextIndex(uint256 index, uint256 measurement) external returns (uint256) {
         if (measurement > WAD) revert InvalidMeasurement();
-
         bool up = measurement > THRESHOLD;
 
         // Apply decay to weighted counts
@@ -93,21 +92,19 @@ contract DGBM is IIndexEngine {
         // Compute log return
         int256 logReturn;
         if (up) {
-            // sigma_up = sigmaBase * (1 - positiveRate) / positiveRate
-            uint256 sigmaUp = SIGMA_BASE.mulWad(WAD - positiveRate).divWad(positiveRate);
-            logReturn = sigmaUp.toInt256();
+            // logReturn = sigmaBase * (1 - positiveRate) / positiveRate
+            logReturn = SIGMA_BASE.mulWad(WAD - positiveRate).divWad(positiveRate).toInt256();
         } else {
-            // sigma_down = sigmaBase
+            // logReturn = -sigmaBase
             logReturn = -SIGMA_BASE.toInt256();
         }
 
         // Apply scaling factor
         logReturn = logReturn.sMulWad(SCALING_FACTOR.toInt256());
-
         // Clamp to prevent overflow in expWad
         logReturn = logReturn.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
 
-        // nextIndex = index * exp(logReturn)
+        // nextIndex = index * e^logReturn
         return index.mulWad(logReturn.expWad().toUint256());
     }
 }

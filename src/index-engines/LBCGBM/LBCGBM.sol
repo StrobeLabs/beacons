@@ -2,7 +2,15 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../../interfaces/IIndexEngine.sol";
-import {HALF_WAD, INT_WAD, WAD, WAD_EPSILON, WAD_MINUS_EPSILON} from "../../libraries/Constants.sol";
+import {
+    EXP_OVERFLOW,
+    EXP_UNDERFLOW,
+    HALF_WAD,
+    INT_WAD,
+    WAD,
+    WAD_EPSILON,
+    WAD_MINUS_EPSILON
+} from "../../libraries/Constants.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
@@ -28,11 +36,6 @@ contract LBCGBM is IIndexEngine {
     error InvalidInitialIndex();
     /// @notice Thrown when measurement is outside [0,1].
     error InvalidMeasurement();
-
-    /// @notice Lower clamp for inputs to expWad.
-    int256 public constant EXP_UNDERFLOW = -20e18;
-    /// @notice Upper clamp for inputs to expWad.
-    int256 public constant EXP_OVERFLOW = 20e18;
 
     /// @notice The base volatility. Scaled by 1e18.
     uint256 public immutable SIGMA_BASE;
