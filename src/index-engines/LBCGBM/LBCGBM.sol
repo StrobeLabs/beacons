@@ -37,7 +37,7 @@ contract LBCGBM is IIndexEngine {
     /// @notice The base volatility. Scaled by 1e18.
     uint256 public immutable SIGMA_BASE;
     /// @notice Power law exponent. Scaled by 1e18.s
-    uint256 public immutable ALPHA;
+    int256 public immutable ALPHA;
     /// @notice Initial sigma ratio (M_down/M_up). Scaled by 1e18.
     uint256 public immutable INITIAL_SIGMA_RATIO;
     /// @notice Whether to apply variance scaling to normalize total volatility.
@@ -98,7 +98,7 @@ contract LBCGBM is IIndexEngine {
         if (initialIndex < lower || initialIndex > upper) revert InvalidInitialIndex();
 
         SIGMA_BASE = sigmaBase;
-        ALPHA = alpha;
+        ALPHA = alpha.toInt256();
         INITIAL_SIGMA_RATIO = initialSigmaRatio;
         VARIANCE_SCALING = varianceScaling;
         DECAY = decay;
@@ -125,7 +125,7 @@ contract LBCGBM is IIndexEngine {
         uint256 xNorm = (2 * measurement.toInt256() - INT_WAD).abs();
 
         // magnitude = xNorm^α
-        uint256 magnitude = xNorm.mulWad(ALPHA);
+        uint256 magnitude = xNorm.toInt256().powWad(ALPHA).toUint256();
         // magnitude^2
         uint256 magnitudeSq = magnitude.mulWad(magnitude);
 
