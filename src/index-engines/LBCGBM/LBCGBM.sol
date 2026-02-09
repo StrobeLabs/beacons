@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../../interfaces/IIndexEngine.sol";
-import {HALF_WAD, INT_HALF_WAD, INT_WAD, WAD, WAD_EPSILON, WAD_MINUS_EPSILON} from "../../libraries/Constants.sol";
+import {HALF_WAD, INT_WAD, WAD, WAD_EPSILON, WAD_MINUS_EPSILON} from "../../libraries/Constants.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
@@ -36,8 +36,8 @@ contract LBCGBM is IIndexEngine {
 
     /// @notice The base volatility. Scaled by 1e18.
     uint256 public immutable SIGMA_BASE;
-    /// @notice Power law exponent. False for linear (|z|^1), true for quadratic (|z|^2).
-    bool public immutable QUADRATIC_POWER_LAW;
+    /// @notice Power law exponent. Scaled by 1e18.s
+    uint256 public immutable ALPHA;
     /// @notice Initial sigma ratio (M_down/M_up). Scaled by 1e18.
     uint256 public immutable INITIAL_SIGMA_RATIO;
     /// @notice Whether to apply variance scaling to normalize total volatility.
@@ -68,7 +68,7 @@ contract LBCGBM is IIndexEngine {
     int256 private _z;
 
     /// @param sigmaBase The base volatility. Scaled by 1e18.
-    /// @param quadraticPowerLaw Whether to use a quadratic or linear power law.
+    /// @param alpha The power law exponent. Scaled by 1e18.
     /// @param initialSigmaRatio The initial sigma ratio (M_down/M_up). Scaled by 1e18.
     /// @param varianceScaling Whether to apply variance scaling to normalize total volatility.
     /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
@@ -79,7 +79,7 @@ contract LBCGBM is IIndexEngine {
     /// @param initialIndex The initial index value.
     constructor(
         uint256 sigmaBase,
-        bool quadraticPowerLaw,
+        uint256 alpha,
         uint256 initialSigmaRatio,
         bool varianceScaling,
         uint256 decay,
@@ -98,7 +98,7 @@ contract LBCGBM is IIndexEngine {
         if (initialIndex < lower || initialIndex > upper) revert InvalidInitialIndex();
 
         SIGMA_BASE = sigmaBase;
-        QUADRATIC_POWER_LAW = quadraticPowerLaw;
+        ALPHA = alpha;
         INITIAL_SIGMA_RATIO = initialSigmaRatio;
         VARIANCE_SCALING = varianceScaling;
         DECAY = decay;
@@ -124,11 +124,9 @@ contract LBCGBM is IIndexEngine {
         // Normalize measurement from [0, 1] -> [-1, 1], then take absolute value (|2 * measurement - 1|)
         uint256 xNorm = (2 * measurement.toInt256() - INT_WAD).abs();
 
-        // Normalize measurement from [0, 1] -> [-1, 1], then take absolute value (|z| = 2 * |measurement - 0.5|)
-        // uint256 absZ = 2 * (measurement.toInt256() - INT_HALF_WAD).abs();
-
-        // magnitude = |z|^α = |z|^2 if quadratic; = |z|^1 = |z| if linear
-        uint256 magnitude = QUADRATIC_POWER_LAW ? xNorm.mulWad(xNorm) : xNorm;
+        // magnitude = xNorm^α
+        uint256 magnitude = xNorm.mulWad(ALPHA);
+        // magnitude^2
         uint256 magnitudeSq = magnitude.mulWad(magnitude);
 
         // Apply decay to weighted sums

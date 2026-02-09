@@ -8,7 +8,7 @@ import {LBCGBM} from "./LBCGBM.sol";
 contract LBCGBMFactory {
     /// @notice Creates a new LBCGBM index engine.
     /// @param sigmaBase The base volatility. Scaled by 1e18.
-    /// @param quadraticPowerLaw Whether to use a quadratic or linear power law.
+    /// @param alpha The power law exponent. Scaled by 1e18.
     /// @param initialSigmaRatio The initial sigma ratio (M_down/M_up). Scaled by 1e18.
     /// @param varianceScaling Whether to apply variance scaling to normalize total volatility.
     /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
@@ -20,7 +20,7 @@ contract LBCGBMFactory {
     /// @return lbcgbm The newly created LBCGBM index engine.
     function createIndexEngine(
         uint256 sigmaBase,
-        bool quadraticPowerLaw,
+        uint256 alpha,
         uint256 initialSigmaRatio,
         bool varianceScaling,
         uint256 decay,
@@ -32,7 +32,7 @@ contract LBCGBMFactory {
     ) external returns (LBCGBM) {
         return new LBCGBM(
             sigmaBase,
-            quadraticPowerLaw,
+            alpha,
             initialSigmaRatio,
             varianceScaling,
             decay,
