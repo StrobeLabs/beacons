@@ -12,3 +12,8 @@ int256 constant INT_HALF_WAD = 0.5e18;
 uint256 constant WEI = 1;
 uint256 constant WAD_EPSILON = 1e8; // 10^-10 scaled by 1e18
 uint256 constant WAD_MINUS_EPSILON = WAD - WAD_EPSILON;
+
+// Lower clamp for inputs to expWad.
+int256 constant EXP_UNDERFLOW = -20e18;
+// Upper clamp for inputs to expWad.
+int256 constant EXP_OVERFLOW = 20e18;

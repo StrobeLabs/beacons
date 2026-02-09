@@ -8,18 +8,20 @@ import {CGBM} from "./CGBM.sol";
 contract CGBMFactory {
     /// @notice Creates a new CGBM index engine.
     /// @param sigmaBase The base volatility. Scaled by 1e18.
-    /// @param quadraticPowerLaw Whether to use a quadratic or linear power law.
-    /// @param floor The minimum magnitude floor. Scaled by 1e18.
+    /// @param alpha The power law exponent. Scaled by 1e18.
+    /// @param initialSigmaRatio The initial sigma ratio (M_down/M_up). Scaled by 1e18.
+    /// @param varianceScaling Whether to apply variance scaling to normalize total volatility.
     /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     /// @param scalingFactor The scaling factor for log returns. Scaled by 1e18.
     /// @return cgbm The newly created CGBM index engine.
     function createIndexEngine(
         uint256 sigmaBase,
-        bool quadraticPowerLaw,
-        uint256 floor,
+        uint256 alpha,
+        uint256 initialSigmaRatio,
+        bool varianceScaling,
         uint256 decay,
         uint256 scalingFactor
     ) external returns (CGBM) {
-        return new CGBM(sigmaBase, quadraticPowerLaw, floor, decay, scalingFactor);
+        return new CGBM(sigmaBase, alpha, initialSigmaRatio, varianceScaling, decay, scalingFactor);
     }
 }

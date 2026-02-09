@@ -2,7 +2,15 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../../interfaces/IIndexEngine.sol";
-import {HALF_WAD, INT_WAD, WAD, WAD_EPSILON, WAD_MINUS_EPSILON} from "../../libraries/Constants.sol";
+import {
+    EXP_OVERFLOW,
+    EXP_UNDERFLOW,
+    HALF_WAD,
+    INT_WAD,
+    WAD,
+    WAD_EPSILON,
+    WAD_MINUS_EPSILON
+} from "../../libraries/Constants.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
@@ -29,17 +37,10 @@ contract LBCGBM is IIndexEngine {
     /// @notice Thrown when measurement is outside [0,1].
     error InvalidMeasurement();
 
-    /// @notice Lower clamp for inputs to expWad.
-    int256 public constant EXP_UNDERFLOW = -20e18;
-    /// @notice Upper clamp for inputs to expWad.
-    int256 public constant EXP_OVERFLOW = 20e18;
-
     /// @notice The base volatility. Scaled by 1e18.
     uint256 public immutable SIGMA_BASE;
     /// @notice Power law exponent. Scaled by 1e18.
     int256 public immutable ALPHA;
-    /// @notice Initial sigma ratio (M_down/M_up). Scaled by 1e18.
-    uint256 public immutable INITIAL_SIGMA_RATIO;
     /// @notice Whether to apply variance scaling to normalize total volatility.
     bool public immutable VARIANCE_SCALING;
     /// @notice EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
@@ -54,13 +55,13 @@ contract LBCGBM is IIndexEngine {
     uint256 public immutable BOUND_RANGE;
 
     /// @notice Weighted sum of up magnitudes. Scaled by 1e18.
-    uint256 public mUpWeighted;
+    uint256 public mUp;
     /// @notice Weighted sum of down magnitudes. Scaled by 1e18.
-    uint256 public mDownWeighted;
+    uint256 public mDown;
     /// @notice Weighted sum of squared up magnitudes. Scaled by 1e18.
-    uint256 public fSqUpWeighted;
+    uint256 public fSqUp;
     /// @notice Weighted sum of squared down magnitudes. Scaled by 1e18.
-    uint256 public fSqDownWeighted;
+    uint256 public fSqDown;
     /// @notice Effective sample size for variance calculation. Scaled by 1e18.
     uint256 public effectiveN;
 
@@ -99,7 +100,6 @@ contract LBCGBM is IIndexEngine {
 
         SIGMA_BASE = sigmaBase;
         ALPHA = alpha.toInt256();
-        INITIAL_SIGMA_RATIO = initialSigmaRatio;
         VARIANCE_SCALING = varianceScaling;
         DECAY = decay;
         SCALING_FACTOR = scalingFactor;
@@ -107,10 +107,10 @@ contract LBCGBM is IIndexEngine {
         LOWER = lower;
         BOUND_RANGE = upper - lower;
 
-        mUpWeighted = WAD;
-        mDownWeighted = initialSigmaRatio;
-        fSqUpWeighted = WAD;
-        fSqDownWeighted = initialSigmaRatio.mulWad(initialSigmaRatio);
+        mUp = WAD;
+        mDown = initialSigmaRatio;
+        fSqUp = WAD;
+        fSqDown = initialSigmaRatio.mulWad(initialSigmaRatio);
         effectiveN = WAD;
 
         _z = indexToZ(initialIndex);
@@ -130,22 +130,22 @@ contract LBCGBM is IIndexEngine {
         uint256 magnitudeSq = magnitude.mulWad(magnitude);
 
         // Apply decay to weighted sums
-        mUpWeighted = DECAY.mulWad(mUpWeighted);
-        mDownWeighted = DECAY.mulWad(mDownWeighted);
-        fSqUpWeighted = DECAY.mulWad(fSqUpWeighted);
-        fSqDownWeighted = DECAY.mulWad(fSqDownWeighted);
+        mUp = DECAY.mulWad(mUp);
+        mDown = DECAY.mulWad(mDown);
+        fSqUp = DECAY.mulWad(fSqUp);
+        fSqDown = DECAY.mulWad(fSqDown);
 
         // Add magnitude to the side that the measurement was classified to (neutral treated as down)
         if (up) {
-            mUpWeighted += magnitude;
-            fSqUpWeighted += magnitudeSq;
+            mUp += magnitude;
+            fSqUp += magnitudeSq;
         } else {
-            mDownWeighted += magnitude;
-            fSqDownWeighted += magnitudeSq;
+            mDown += magnitude;
+            fSqDown += magnitudeSq;
         }
 
-        // sigmaRatio = mDownWeighted / mUpWeighted
-        uint256 sigmaRatio = mDownWeighted.divWad(mUpWeighted);
+        // sigmaRatio = mDown / mUp
+        uint256 sigmaRatio = mDown.divWad(mUp);
 
         // Compute sigma (adjusted for variance if enabled)
         uint256 sigma;
@@ -155,7 +155,7 @@ contract LBCGBM is IIndexEngine {
 
             // varianceFactor = (sigmaRatio^2 * fSqUp + fSqDown) / effectiveN
             uint256 sigmaRatioSq = sigmaRatio.mulWad(sigmaRatio);
-            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUpWeighted) + fSqDownWeighted).divWad(effectiveN);
+            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUp) + fSqDown).divWad(effectiveN);
 
             // sigma = sigmaBase / sqrt(varianceFactor)
             uint256 sqrtVariance = varianceFactor.sqrtWad();

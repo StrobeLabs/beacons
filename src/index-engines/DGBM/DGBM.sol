@@ -7,7 +7,7 @@ import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title DGBM
-/// @notice A Discrete GBM index engine.
+/// @notice A Discrete GBM index engine with dynamic positive rate tracking.
 contract DGBM is IIndexEngine {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -16,50 +16,95 @@ contract DGBM is IIndexEngine {
     error InvalidThreshold();
     /// @notice Thrown when the sigmaBase == 0
     error InvalidSigmaBase();
-    /// @notice Thrown when the positiveRate is outside [0,1)
-    error InvalidPositiveRate();
+    /// @notice Thrown when the initialPositiveRate is outside (0,1)
+    error InvalidInitialPositiveRate();
+    /// @notice Thrown when the decay > 1
+    error InvalidDecay();
     /// @notice Thrown when the scalingFactor == 0
     error InvalidScalingFactor();
     /// @notice Thrown when a measurement is outside [0,1]
     error InvalidMeasurement();
 
+    /// @notice Lower clamp for inputs to expWad.
+    int256 public constant EXP_UNDERFLOW = -20e18;
+    /// @notice Upper clamp for inputs to expWad.
+    int256 public constant EXP_OVERFLOW = 20e18;
+
     /// @notice The threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     uint256 public immutable THRESHOLD;
+    /// @notice The base volatility. Scaled by 1e18.
+    uint256 public immutable SIGMA_BASE;
+    /// @notice EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
+    uint256 public immutable DECAY;
+    /// @notice The scaling factor for log returns. Scaled by 1e18.
+    uint256 public immutable SCALING_FACTOR;
 
-    /// @notice The factor index is multiplied by on a positive measurement. Scaled by 1e18.
-    uint256 public immutable FACTOR_UP;
-    /// @notice The factor index is multiplied by on a negative measurement. Scaled by 1e18.
-    uint256 public immutable FACTOR_DOWN;
+    /// @notice Weighted count of positive (up) measurements. Scaled by 1e18.
+    uint256 public nUpWeighted;
+    /// @notice Weighted count of negative (down) measurements. Scaled by 1e18.
+    uint256 public nDownWeighted;
 
     /// @param threshold The threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     /// @param sigmaBase Base log step size per update. Scaled by 1e18.
-    /// @param positiveRate The assumed probability of a positive measurement. Used to rebalance up/down step sizes so
-    /// the expected log step is ~0 when the observed positive rate matches this value. Scaled by 1e18.
-    /// @param scalingFactor A pure multiplier applied to log steps. Does not impact class imbalance. Scaled by 1e18.
-    constructor(uint256 threshold, uint256 sigmaBase, uint256 positiveRate, uint256 scalingFactor) {
+    /// @param initialPositiveRate The initial positive rate for EMA tracking. Must be in (0,1). Scaled by 1e18.
+    /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
+    /// @param scalingFactor A pure multiplier applied to log steps. Scaled by 1e18.
+    constructor(
+        uint256 threshold,
+        uint256 sigmaBase,
+        uint256 initialPositiveRate,
+        uint256 decay,
+        uint256 scalingFactor
+    ) {
         if (threshold > WAD) revert InvalidThreshold();
         if (sigmaBase == 0) revert InvalidSigmaBase();
-        if (positiveRate == 0 || positiveRate >= WAD) revert InvalidPositiveRate();
+        if (initialPositiveRate == 0 || initialPositiveRate >= WAD) revert InvalidInitialPositiveRate();
+        if (decay > WAD) revert InvalidDecay();
         if (scalingFactor == 0) revert InvalidScalingFactor();
 
         THRESHOLD = threshold;
+        SIGMA_BASE = sigmaBase;
+        DECAY = decay;
+        SCALING_FACTOR = scalingFactor;
 
-        // scaledSigmaBase = sigmaBase * scalingFactor
-        uint256 scaledSigmaBase = sigmaBase.mulWad(scalingFactor);
-
-        // FACTOR_UP = e^[scaledSigmaBase * (1 - positiveRate) / positiveRate]
-        FACTOR_UP = scaledSigmaBase.fullMulDiv(WAD - positiveRate, positiveRate).toInt256().expWad().toUint256();
-        // FACTOR_DOWN = e^[-scaledSigmaBase]
-        FACTOR_DOWN = (-scaledSigmaBase.toInt256()).expWad().toUint256();
+        // Initialize weighted counts from initialPositiveRate
+        // N_up / (N_up + N_down) = initialPositiveRate
+        nUpWeighted = initialPositiveRate;
+        nDownWeighted = WAD - initialPositiveRate;
     }
 
     /// @inheritdoc IIndexEngine
-    function nextIndex(uint256 index, uint256 measurement) external view returns (uint256) {
+    function nextIndex(uint256 index, uint256 measurement) external returns (uint256) {
         if (measurement > WAD) revert InvalidMeasurement();
+        bool up = measurement > THRESHOLD;
 
-        // nextIndex = index * factor
-        // factor = FACTOR_UP   | measurement > THRESHOLD
-        //        = FACTOR_DOWN | measurement <= THRESHOLD
-        return index.mulWad(measurement > THRESHOLD ? FACTOR_UP : FACTOR_DOWN);
+        // Apply decay to weighted counts
+        nUpWeighted = DECAY.mulWad(nUpWeighted);
+        nDownWeighted = DECAY.mulWad(nDownWeighted);
+
+        // Add measurement indicator (1 if up, 0 if down)
+        if (up) nUpWeighted += WAD;
+        else nDownWeighted += WAD;
+
+        // Compute positive rate = N_up / (N_up + N_down)
+        uint256 positiveRate = nUpWeighted.divWad(nUpWeighted + nDownWeighted);
+
+        // Compute log return
+        int256 logReturn;
+        if (up) {
+            // logReturn = sigmaBase * (1 - positiveRate) / positiveRate
+            logReturn = SIGMA_BASE.mulWad(WAD - positiveRate).divWad(positiveRate).toInt256();
+        } else {
+            // logReturn = -sigmaBase
+            logReturn = -SIGMA_BASE.toInt256();
+        }
+
+        // Apply scaling factor
+        logReturn = logReturn.sMulWad(SCALING_FACTOR.toInt256());
+        // Clamp to prevent overflow in expWad
+        logReturn = logReturn.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
+
+        // nextIndex = index * e^logReturn
+        return index.mulWad(logReturn.expWad().toUint256());
     }
 }
