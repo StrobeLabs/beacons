@@ -27,8 +27,6 @@ contract CGBM is IIndexEngine {
     uint256 public immutable SIGMA_BASE;
     /// @notice Power law exponent. Scaled by 1e18.
     int256 public immutable ALPHA;
-    /// @notice Initial sigma ratio (M_down/M_up). Scaled by 1e18.
-    uint256 public immutable INITIAL_SIGMA_RATIO;
     /// @notice Whether to apply variance scaling to normalize total volatility.
     bool public immutable VARIANCE_SCALING;
     /// @notice EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
@@ -37,13 +35,13 @@ contract CGBM is IIndexEngine {
     uint256 public immutable SCALING_FACTOR;
 
     /// @notice Weighted sum of up magnitudes. Scaled by 1e18.
-    uint256 public mUpWeighted;
+    uint256 public mUp;
     /// @notice Weighted sum of down magnitudes. Scaled by 1e18.
-    uint256 public mDownWeighted;
+    uint256 public mDown;
     /// @notice Weighted sum of squared up magnitudes. Scaled by 1e18.
-    uint256 public fSqUpWeighted;
+    uint256 public fSqUp;
     /// @notice Weighted sum of squared down magnitudes. Scaled by 1e18.
-    uint256 public fSqDownWeighted;
+    uint256 public fSqDown;
     /// @notice Effective sample size for variance calculation. Scaled by 1e18.
     uint256 public effectiveN;
 
@@ -68,15 +66,14 @@ contract CGBM is IIndexEngine {
 
         SIGMA_BASE = sigmaBase;
         ALPHA = alpha.toInt256();
-        INITIAL_SIGMA_RATIO = initialSigmaRatio;
         VARIANCE_SCALING = varianceScaling;
         DECAY = decay;
         SCALING_FACTOR = scalingFactor;
 
-        mUpWeighted = WAD;
-        mDownWeighted = initialSigmaRatio;
-        fSqUpWeighted = WAD;
-        fSqDownWeighted = initialSigmaRatio.mulWad(initialSigmaRatio);
+        mUp = WAD;
+        mDown = initialSigmaRatio;
+        fSqUp = WAD;
+        fSqDown = initialSigmaRatio.mulWad(initialSigmaRatio);
         effectiveN = WAD;
     }
 
@@ -94,22 +91,22 @@ contract CGBM is IIndexEngine {
         uint256 magnitudeSq = magnitude.mulWad(magnitude);
 
         // Apply decay to weighted sums
-        mUpWeighted = DECAY.mulWad(mUpWeighted);
-        mDownWeighted = DECAY.mulWad(mDownWeighted);
-        fSqUpWeighted = DECAY.mulWad(fSqUpWeighted);
-        fSqDownWeighted = DECAY.mulWad(fSqDownWeighted);
+        mUp = DECAY.mulWad(mUp);
+        mDown = DECAY.mulWad(mDown);
+        fSqUp = DECAY.mulWad(fSqUp);
+        fSqDown = DECAY.mulWad(fSqDown);
 
         // Add magnitude to the side that the measurement was classified to (neutral treated as down)
         if (up) {
-            mUpWeighted += magnitude;
-            fSqUpWeighted += magnitudeSq;
+            mUp += magnitude;
+            fSqUp += magnitudeSq;
         } else {
-            mDownWeighted += magnitude;
-            fSqDownWeighted += magnitudeSq;
+            mDown += magnitude;
+            fSqDown += magnitudeSq;
         }
 
-        // sigmaRatio = mDownWeighted / mUpWeighted (no conditional - initialization handles edge case)
-        uint256 sigmaRatio = mDownWeighted.divWad(mUpWeighted);
+        // sigmaRatio = mDown / mUp (no conditional - initialization handles edge case)
+        uint256 sigmaRatio = mDown.divWad(mUp);
 
         // Compute sigma (adjusted for variance if enabled)
         uint256 sigma;
@@ -119,7 +116,7 @@ contract CGBM is IIndexEngine {
 
             // varianceFactor = (sigmaRatio^2 * fSqUp + fSqDown) / effectiveN
             uint256 sigmaRatioSq = sigmaRatio.mulWad(sigmaRatio);
-            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUpWeighted) + fSqDownWeighted).divWad(effectiveN);
+            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUp) + fSqDown).divWad(effectiveN);
 
             // sigma = sigmaBase / sqrt(varianceFactor)
             uint256 sqrtVariance = varianceFactor.sqrtWad();
