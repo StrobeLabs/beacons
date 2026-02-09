@@ -2,12 +2,12 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../../interfaces/IIndexEngine.sol";
-import {WAD, WEI} from "../../libraries/Constants.sol";
+import {WAD, WAD_EPSILON, WAD_MINUS_EPSILON} from "../../libraries/Constants.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title LBDGBM
-/// @notice A Logit-Bounded Discrete GBM index engine.
+/// @notice A Logit-Bounded Discrete GBM index engine with dynamic positive rate tracking.
 contract LBDGBM is IIndexEngine {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -16,8 +16,10 @@ contract LBDGBM is IIndexEngine {
     error InvalidThreshold();
     /// @notice Thrown when the sigmaBase == 0
     error InvalidSigmaBase();
-    /// @notice Thrown when the positiveRate is outside [0,1)
-    error InvalidPositiveRate();
+    /// @notice Thrown when the initialPositiveRate is outside (0,1)
+    error InvalidInitialPositiveRate();
+    /// @notice Thrown when the decay > 1
+    error InvalidDecay();
     /// @notice Thrown when the scalingFactor == 0
     error InvalidScalingFactor();
     /// @notice Thrown when the steepness == 0
@@ -29,16 +31,19 @@ contract LBDGBM is IIndexEngine {
     /// @notice Thrown when a measurement is outside [0,1]
     error InvalidMeasurement();
 
-    /// @notice Difference between WAD and WEI (1e18 - 1). Helps clamp values in [0,1] away from 1 to keep lnWad safe.
-    uint256 public constant WAD_MINUS_WEI = WAD - WEI;
-
     /// @notice Lower clamp for inputs to expWad.
-    int256 public constant EXP_UNDERFLOW = -45e18;
+    int256 public constant EXP_UNDERFLOW = -20e18;
     /// @notice Upper clamp for inputs to expWad.
-    int256 public constant EXP_OVERFLOW = 45e18;
+    int256 public constant EXP_OVERFLOW = 20e18;
 
     /// @notice Threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     uint256 public immutable THRESHOLD;
+    /// @notice The base volatility. Scaled by 1e18.
+    uint256 public immutable SIGMA_BASE;
+    /// @notice EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
+    uint256 public immutable DECAY;
+    /// @notice The scaling factor for z steps. Scaled by 1e18.
+    uint256 public immutable SCALING_FACTOR;
     /// @notice Steepness of the sigmoid function used to convert between z and index values. Scaled by 1e18.
     int256 public immutable STEEPNESS;
     /// @notice Lower bound of the index value.
@@ -46,19 +51,19 @@ contract LBDGBM is IIndexEngine {
     /// @notice Difference between upper and lower bound of the index value (UPPER - LOWER).
     uint256 public immutable BOUND_RANGE;
 
-    /// @notice Amount z is incremented by for positive measurements. Scaled by 1e18.
-    int256 public immutable STEP_UP;
-    /// @notice Amount z is decremented by for negative measurements. Scaled by 1e18.
-    int256 public immutable STEP_DOWN;
+    /// @notice Weighted count of positive (up) measurements. Scaled by 1e18.
+    uint256 public nUpWeighted;
+    /// @notice Weighted count of negative (down) measurements. Scaled by 1e18.
+    uint256 public nDownWeighted;
 
     /// @notice Internal latent state which is converted to an index value.
     int256 private _z;
 
     /// @param threshold The threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     /// @param sigmaBase Base z step size per update. Scaled by 1e18.
-    /// @param positiveRate The assumed probability of a positive measurement. Used to rebalance up/down step sizes so
-    /// the expected step is ~0 when the observed positive rate matches this value. Scaled by 1e18.
-    /// @param scalingFactor A pure multiplier applied to steps. Does not impact class imbalance. Scaled by 1e18.
+    /// @param initialPositiveRate The initial positive rate for EMA tracking. Must be in (0,1). Scaled by 1e18.
+    /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
+    /// @param scalingFactor A pure multiplier applied to z steps. Scaled by 1e18.
     /// @param steepness The steepness of the sigmoid function used to convert between z & index values. Scaled by 1e18.
     /// @param lower The lower bound of the index value.
     /// @param upper The upper bound of the index value.
@@ -66,7 +71,8 @@ contract LBDGBM is IIndexEngine {
     constructor(
         uint256 threshold,
         uint256 sigmaBase,
-        uint256 positiveRate,
+        uint256 initialPositiveRate,
+        uint256 decay,
         uint256 scalingFactor,
         uint256 steepness,
         uint256 lower,
@@ -75,33 +81,59 @@ contract LBDGBM is IIndexEngine {
     ) {
         if (threshold > WAD) revert InvalidThreshold();
         if (sigmaBase == 0) revert InvalidSigmaBase();
-        if (positiveRate == 0 || positiveRate >= WAD) revert InvalidPositiveRate();
+        if (initialPositiveRate == 0 || initialPositiveRate >= WAD) revert InvalidInitialPositiveRate();
+        if (decay > WAD) revert InvalidDecay();
         if (scalingFactor == 0) revert InvalidScalingFactor();
         if (steepness == 0) revert InvalidSteepness();
         if (lower >= upper) revert InvalidBounds();
         if (initialIndex < lower || initialIndex > upper) revert InvalidInitialIndex();
 
         THRESHOLD = threshold;
+        SIGMA_BASE = sigmaBase;
+        DECAY = decay;
+        SCALING_FACTOR = scalingFactor;
         STEEPNESS = steepness.toInt256();
         LOWER = lower;
         BOUND_RANGE = upper - lower;
 
         _z = indexToZ(initialIndex);
 
-        // scaledSigmaBase = sigmaBase * scalingFactor
-        uint256 scaledSigmaBase = sigmaBase.mulWad(scalingFactor);
-
-        // STEP_UP = scaledSigmaBase * (1 - positiveRate) / positiveRate
-        STEP_UP = scaledSigmaBase.fullMulDiv(WAD - positiveRate, positiveRate).toInt256();
-        // STEP_DOWN = -scaledSigmaBase
-        STEP_DOWN = -scaledSigmaBase.toInt256();
+        // Initialize weighted counts from initialPositiveRate
+        nUpWeighted = initialPositiveRate;
+        nDownWeighted = WAD - initialPositiveRate;
     }
 
     /// @inheritdoc IIndexEngine
     function nextIndex(uint256, uint256 measurement) external returns (uint256) {
         if (measurement > WAD) revert InvalidMeasurement();
 
-        _z += measurement > THRESHOLD ? STEP_UP : STEP_DOWN;
+        bool up = measurement > THRESHOLD;
+
+        // Apply decay to weighted counts
+        nUpWeighted = DECAY.mulWad(nUpWeighted);
+        nDownWeighted = DECAY.mulWad(nDownWeighted);
+
+        // Add measurement indicator (1 if up, 0 if down)
+        if (up) nUpWeighted += WAD;
+        else nDownWeighted += WAD;
+
+        // Compute positive rate = N_up / (N_up + N_down)
+        uint256 positiveRate = nUpWeighted.divWad(nUpWeighted + nDownWeighted);
+
+        // Compute z step
+        int256 zStep;
+        if (up) {
+            // sigma_up = sigmaBase * (1 - positiveRate) / positiveRate
+            uint256 sigmaUp = SIGMA_BASE.mulWad(WAD - positiveRate).divWad(positiveRate);
+            zStep = sigmaUp.toInt256();
+        } else {
+            // sigma_down = sigmaBase
+            zStep = -SIGMA_BASE.toInt256();
+        }
+
+        // z = z + zStep * scalingFactor
+        _z += zStep.sMulWad(SCALING_FACTOR.toInt256());
+
         return zToIndex(_z);
     }
 
@@ -111,7 +143,7 @@ contract LBDGBM is IIndexEngine {
     function indexToZ(uint256 index) internal view returns (int256) {
         // p = (index - lower) / (upper - lower)
         uint256 p = (index - LOWER).divWad(BOUND_RANGE);
-        p = p.clamp(WEI, WAD_MINUS_WEI); // clamp p to keep lnWad safe
+        p = p.clamp(WAD_EPSILON, WAD_MINUS_EPSILON); // clamp p to keep lnWad safe
 
         // logit = ln[p / (1 - p)]
         int256 logit = p.divWad(WAD - p).toInt256().lnWad();

@@ -50,8 +50,8 @@ contract BeaconUpdateLoop is Script, StdCheats {
         ECDSAVerifierAdapter lbcgbmAdapter = new ECDSAVerifierAdapter(signer);
         ECDSAVerifierAdapter lbdgbmAdapter = new ECDSAVerifierAdapter(signer);
 
-        DGBM dgbmEngine = new DGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, SCALING_FACTOR);
-        CGBM cgbmEngine = new CGBM(SIGMA_BASE, QUADRATIC_POWER_LAW, FLOOR, DECAY, SCALING_FACTOR);
+        DGBM dgbmEngine = new DGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, DECAY, SCALING_FACTOR);
+        CGBM cgbmEngine = new CGBM(SIGMA_BASE, ALPHA, INITIAL_SIGMA_RATIO, VARIANCE_SCALING, DECAY, SCALING_FACTOR);
         LBCGBM lbcgbmEngine = new LBCGBM(
             SIGMA_BASE,
             ALPHA,
@@ -64,8 +64,9 @@ contract BeaconUpdateLoop is Script, StdCheats {
             UPPER,
             INITIAL_INDEX
         );
-        LBDGBM lbdgbmEngine =
-            new LBDGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, SCALING_FACTOR, STEEPNESS, LOWER, UPPER, INITIAL_INDEX);
+        LBDGBM lbdgbmEngine = new LBDGBM(
+            THRESHOLD, SIGMA_BASE, POSITIVE_RATE, DECAY, SCALING_FACTOR, STEEPNESS, LOWER, UPPER, INITIAL_INDEX
+        );
 
         VerifiableBeacon dgbmBeacon = new VerifiableBeacon(OWNER, dgbmAdapter, dgbmEngine, INITIAL_INDEX);
         VerifiableBeacon cgbmBeacon = new VerifiableBeacon(OWNER, cgbmAdapter, cgbmEngine, INITIAL_INDEX);

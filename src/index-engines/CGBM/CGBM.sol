@@ -2,24 +2,40 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../../interfaces/IIndexEngine.sol";
-import {HALF_WAD, INT_HALF_WAD, WAD} from "../../libraries/Constants.sol";
+import {HALF_WAD, INT_WAD, WAD} from "../../libraries/Constants.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
-/// @title CGBMBeacon
-/// @notice A Continuous GBM index engine.
+/// @title CGBM
+/// @notice A Continuous GBM index engine with configurable alpha and variance scaling.
 contract CGBM is IIndexEngine {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
+    /// @notice Thrown when sigmaBase == 0.
+    error InvalidSigmaBase();
+    /// @notice Thrown when initialSigmaRatio == 0.
+    error InvalidInitialSigmaRatio();
+    /// @notice Thrown when decay > 1.
+    error InvalidDecay();
+    /// @notice Thrown when scalingFactor == 0.
+    error InvalidScalingFactor();
+    /// @notice Thrown when the measurement is outside [0,1].
+    error InvalidMeasurement();
+
+    /// @notice Lower clamp for inputs to expWad.
+    int256 public constant EXP_UNDERFLOW = -20e18;
+    /// @notice Upper clamp for inputs to expWad.
+    int256 public constant EXP_OVERFLOW = 20e18;
+
     /// @notice The base volatility. Scaled by 1e18.
     uint256 public immutable SIGMA_BASE;
-    /// @notice Power law exponent. False for linear (z^1), true for quadratic (z^2).
-    bool public immutable QUADRATIC_POWER_LAW;
-    /// @notice Minimum magnitude floor. Scaled by 1e18.
-    uint256 public immutable FLOOR;
-    /// @notice (1 - floor). Scaled by 1e18.
-    uint256 public immutable ONE_MINUS_FLOOR;
+    /// @notice Power law exponent. Scaled by 1e18.
+    int256 public immutable ALPHA;
+    /// @notice Initial sigma ratio (M_down/M_up). Scaled by 1e18.
+    uint256 public immutable INITIAL_SIGMA_RATIO;
+    /// @notice Whether to apply variance scaling to normalize total volatility.
+    bool public immutable VARIANCE_SCALING;
     /// @notice EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     uint256 public immutable DECAY;
     /// @notice The scaling factor for log returns. Scaled by 1e18.
@@ -29,35 +45,45 @@ contract CGBM is IIndexEngine {
     uint256 public mUpWeighted;
     /// @notice Weighted sum of down magnitudes. Scaled by 1e18.
     uint256 public mDownWeighted;
-
-    /// @notice Thrown when sigmaBase == 0.
-    error InvalidSigmaBase();
-    /// @notice Thrown when floor >= 1.
-    error InvalidFloor();
-    /// @notice Thrown when decay > 1.
-    error InvalidDecay();
-    /// @notice Thrown when scalingFactor == 0.
-    error InvalidScalingFactor();
-    /// @notice Thrown when the measurement is outside [0,1].
-    error InvalidMeasurement();
+    /// @notice Weighted sum of squared up magnitudes. Scaled by 1e18.
+    uint256 public fSqUpWeighted;
+    /// @notice Weighted sum of squared down magnitudes. Scaled by 1e18.
+    uint256 public fSqDownWeighted;
+    /// @notice Effective sample size for variance calculation. Scaled by 1e18.
+    uint256 public effectiveN;
 
     /// @param sigmaBase The base volatility. Scaled by 1e18.
-    /// @param quadraticPowerLaw Whether to use a quadratic or linear power law.
-    /// @param floor The minimum magnitude floor. Scaled by 1e18.
+    /// @param alpha The power law exponent. Scaled by 1e18.
+    /// @param initialSigmaRatio The initial sigma ratio (M_down/M_up). Scaled by 1e18.
+    /// @param varianceScaling Whether to apply variance scaling to normalize total volatility.
     /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     /// @param scalingFactor The scaling factor for log returns. Scaled by 1e18.
-    constructor(uint256 sigmaBase, bool quadraticPowerLaw, uint256 floor, uint256 decay, uint256 scalingFactor) {
+    constructor(
+        uint256 sigmaBase,
+        uint256 alpha,
+        uint256 initialSigmaRatio,
+        bool varianceScaling,
+        uint256 decay,
+        uint256 scalingFactor
+    ) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
-        if (floor >= WAD) revert InvalidFloor();
+        if (initialSigmaRatio == 0) revert InvalidInitialSigmaRatio();
         if (decay > WAD) revert InvalidDecay();
         if (scalingFactor == 0) revert InvalidScalingFactor();
 
         SIGMA_BASE = sigmaBase;
-        QUADRATIC_POWER_LAW = quadraticPowerLaw;
-        FLOOR = floor;
-        ONE_MINUS_FLOOR = WAD - floor;
+        ALPHA = alpha.toInt256();
+        INITIAL_SIGMA_RATIO = initialSigmaRatio;
+        VARIANCE_SCALING = varianceScaling;
         DECAY = decay;
         SCALING_FACTOR = scalingFactor;
+
+        // Initialize state following LBCGBM pattern
+        mUpWeighted = WAD;
+        mDownWeighted = initialSigmaRatio;
+        fSqUpWeighted = WAD;
+        fSqDownWeighted = initialSigmaRatio.mulWad(initialSigmaRatio);
+        effectiveN = WAD;
     }
 
     /// @inheritdoc IIndexEngine
@@ -65,38 +91,66 @@ contract CGBM is IIndexEngine {
         if (measurement > WAD) revert InvalidMeasurement();
         bool up = measurement > HALF_WAD;
 
-        // Normalize measurement from [0, 1] -> [-1, 1], then take absolute value (|z| = 2 * |measurement - 0.5|)
-        uint256 absZ = 2 * (measurement.toInt256() - INT_HALF_WAD).abs();
+        // Normalize measurement from [0, 1] -> [-1, 1], then take absolute value (|2 * measurement - 1|)
+        uint256 xNorm = (2 * measurement.toInt256() - INT_WAD).abs();
 
-        // |z|^α = |z|^2 if quadratic; = z^1 = z if linear
-        uint256 zPowAlpha = QUADRATIC_POWER_LAW ? absZ.mulWad(absZ) : absZ;
-        // floor + (1 - floor) * |z|^α
-        uint256 magnitude = FLOOR + ONE_MINUS_FLOOR.mulWad(zPowAlpha);
+        // magnitude = xNorm^α (using powWad for flexible exponent)
+        uint256 magnitude = xNorm.toInt256().powWad(ALPHA).toUint256();
+        // magnitude^2 for variance tracking
+        uint256 magnitudeSq = magnitude.mulWad(magnitude);
 
-        // mUpWeighted = decay * mUpWeighted
+        // Apply decay to weighted sums
         mUpWeighted = DECAY.mulWad(mUpWeighted);
-        // mDownWeighted = decay * mDownWeighted
         mDownWeighted = DECAY.mulWad(mDownWeighted);
+        fSqUpWeighted = DECAY.mulWad(fSqUpWeighted);
+        fSqDownWeighted = DECAY.mulWad(fSqDownWeighted);
 
-        // add magnitude to the side that the measurement was classified to (neutral treated as down)
-        up ? mUpWeighted += magnitude : mDownWeighted += magnitude;
+        // Add magnitude to the side that the measurement was classified to (neutral treated as down)
+        if (up) {
+            mUpWeighted += magnitude;
+            fSqUpWeighted += magnitudeSq;
+        } else {
+            mDownWeighted += magnitude;
+            fSqDownWeighted += magnitudeSq;
+        }
 
-        // magnitude * sigmaBase * scalingFactor
-        uint256 baseMove = magnitude.mulWad(SIGMA_BASE).mulWad(SCALING_FACTOR);
+        // sigmaRatio = mDownWeighted / mUpWeighted (no conditional - initialization handles edge case)
+        uint256 sigmaRatio = mDownWeighted.divWad(mUpWeighted);
+
+        // Compute sigma (adjusted for variance if enabled)
+        uint256 sigma;
+        if (VARIANCE_SCALING) {
+            // Update effective sample size: effectiveN = decay * effectiveN + 1
+            effectiveN = DECAY.mulWad(effectiveN) + WAD;
+
+            // varianceFactor = (sigmaRatio^2 * fSqUp + fSqDown) / effectiveN
+            uint256 sigmaRatioSq = sigmaRatio.mulWad(sigmaRatio);
+            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUpWeighted) + fSqDownWeighted).divWad(effectiveN);
+
+            // sigma = sigmaBase / sqrt(varianceFactor)
+            uint256 sqrtVariance = varianceFactor.sqrtWad();
+            sigma = SIGMA_BASE.divWad(sqrtVariance);
+        } else {
+            sigma = SIGMA_BASE;
+        }
+
+        // Compute log return
         int256 logReturn;
         if (up) {
-            // if either side is empty, sigmaRatio = 1 for symmetry
-            // else, sigmaRatio = mDownWeighted / mUpWeighted
-            uint256 sigmaRatio;
-            if (mUpWeighted == 0 || mDownWeighted == 0) sigmaRatio = WAD;
-            else sigmaRatio = mDownWeighted.divWad(mUpWeighted);
-
-            // logReturn = baseMove * ratio
-            logReturn = baseMove.mulWad(sigmaRatio).toInt256();
+            // sigmaUp = sigma * sigmaRatio
+            uint256 sigmaUp = sigma.mulWad(sigmaRatio);
+            // logReturn = magnitude * sigmaUp
+            logReturn = magnitude.mulWad(sigmaUp).toInt256();
         } else {
-            // logReturn = -baseMove
-            logReturn = -baseMove.toInt256();
+            // logReturn = -magnitude * sigma
+            logReturn = -magnitude.mulWad(sigma).toInt256();
         }
+
+        // Apply scaling factor
+        logReturn = logReturn.sMulWad(SCALING_FACTOR.toInt256());
+
+        // Clamp to prevent overflow in expWad
+        logReturn = logReturn.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
 
         // index * e^logReturn
         return index.mulWad(logReturn.expWad().toUint256());

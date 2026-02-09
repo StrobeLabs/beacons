@@ -9,9 +9,9 @@ contract LBDGBMFactory {
     /// @notice Creates a new LBDGBM index engine.
     /// @param threshold The threshold determining whether a measurement is positive or negative. Scaled by 1e18.
     /// @param sigmaBase Base z step size per update. Scaled by 1e18.
-    /// @param positiveRate The assumed probability of a positive measurement. Used to rebalance up/down step sizes so
-    /// the expected step is ~0 when the observed positive rate matches this value. Scaled by 1e18.
-    /// @param scalingFactor A pure multiplier applied to steps. Does not impact class imbalance. Scaled by 1e18.
+    /// @param initialPositiveRate The initial positive rate for EMA tracking. Must be in (0,1). Scaled by 1e18.
+    /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
+    /// @param scalingFactor A pure multiplier applied to z steps. Scaled by 1e18.
     /// @param steepness The steepness of the sigmoid function used to convert between z & index values. Scaled by 1e18.
     /// @param lower The lower bound of the index value.
     /// @param upper The upper bound of the index value.
@@ -20,13 +20,16 @@ contract LBDGBMFactory {
     function createIndexEngine(
         uint256 threshold,
         uint256 sigmaBase,
-        uint256 positiveRate,
+        uint256 initialPositiveRate,
+        uint256 decay,
         uint256 scalingFactor,
         uint256 steepness,
         uint256 lower,
         uint256 upper,
         uint256 initialIndex
     ) external returns (LBDGBM) {
-        return new LBDGBM(threshold, sigmaBase, positiveRate, scalingFactor, steepness, lower, upper, initialIndex);
+        return new LBDGBM(
+            threshold, sigmaBase, initialPositiveRate, decay, scalingFactor, steepness, lower, upper, initialIndex
+        );
     }
 }
