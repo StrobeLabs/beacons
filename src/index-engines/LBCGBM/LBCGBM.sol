@@ -36,7 +36,7 @@ contract LBCGBM is IIndexEngine {
 
     /// @notice The base volatility. Scaled by 1e18.
     uint256 public immutable SIGMA_BASE;
-    /// @notice Power law exponent. Scaled by 1e18.s
+    /// @notice Power law exponent. Scaled by 1e18.
     int256 public immutable ALPHA;
     /// @notice Initial sigma ratio (M_down/M_up). Scaled by 1e18.
     uint256 public immutable INITIAL_SIGMA_RATIO;
