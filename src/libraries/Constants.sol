@@ -5,7 +5,10 @@ pragma solidity 0.8.30;
 uint256 constant Q96 = 79228162514264337593543950336;
 
 uint256 constant WAD = 1e18;
+int256 constant INT_WAD = 1e18;
 uint256 constant HALF_WAD = 0.5e18;
 int256 constant INT_HALF_WAD = 0.5e18;
 
 uint256 constant WEI = 1;
+uint256 constant WAD_EPSILON = 1e8; // 10^-10 scaled by 1e18
+uint256 constant WAD_MINUS_EPSILON = WAD - WAD_EPSILON;

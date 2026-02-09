@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {IIndexEngine} from "../../interfaces/IIndexEngine.sol";
-import {HALF_WAD, INT_HALF_WAD, WAD, WEI} from "../../libraries/Constants.sol";
+import {HALF_WAD, INT_HALF_WAD, INT_WAD, WAD, WAD_EPSILON, WAD_MINUS_EPSILON} from "../../libraries/Constants.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
@@ -29,13 +29,10 @@ contract LBCGBM is IIndexEngine {
     /// @notice Thrown when measurement is outside [0,1].
     error InvalidMeasurement();
 
-    /// @notice Difference between WAD and WEI (1e18 - 1). Helps clamp values in [0,1] away from 1 to keep lnWad safe.
-    uint256 public constant WAD_MINUS_WEI = WAD - WEI;
-
     /// @notice Lower clamp for inputs to expWad.
-    int256 public constant EXP_UNDERFLOW = -45e18;
+    int256 public constant EXP_UNDERFLOW = -20e18;
     /// @notice Upper clamp for inputs to expWad.
-    int256 public constant EXP_OVERFLOW = 45e18;
+    int256 public constant EXP_OVERFLOW = 20e18;
 
     /// @notice The base volatility. Scaled by 1e18.
     uint256 public immutable SIGMA_BASE;
@@ -124,14 +121,14 @@ contract LBCGBM is IIndexEngine {
         if (measurement > WAD) revert InvalidMeasurement();
         bool up = measurement > HALF_WAD;
 
-        // Update effective sample size: effectiveN = decay * effectiveN + 1
-        effectiveN = DECAY.mulWad(effectiveN) + WAD;
+        // Normalize measurement from [0, 1] -> [-1, 1], then take absolute value (|2 * measurement - 1|)
+        uint256 xNorm = (2 * measurement.toInt256() - INT_WAD).abs();
 
         // Normalize measurement from [0, 1] -> [-1, 1], then take absolute value (|z| = 2 * |measurement - 0.5|)
-        uint256 absZ = 2 * (measurement.toInt256() - INT_HALF_WAD).abs();
+        // uint256 absZ = 2 * (measurement.toInt256() - INT_HALF_WAD).abs();
 
         // magnitude = |z|^α = |z|^2 if quadratic; = |z|^1 = |z| if linear
-        uint256 magnitude = QUADRATIC_POWER_LAW ? absZ.mulWad(absZ) : absZ;
+        uint256 magnitude = QUADRATIC_POWER_LAW ? xNorm.mulWad(xNorm) : xNorm;
         uint256 magnitudeSq = magnitude.mulWad(magnitude);
 
         // Apply decay to weighted sums
@@ -155,12 +152,15 @@ contract LBCGBM is IIndexEngine {
         // Compute sigma (adjusted for variance if enabled)
         uint256 sigma;
         if (VARIANCE_SCALING) {
-            // varianceFactor = (sigmaRatio² * fSqUp + fSqDown) / effectiveN
+            // Update effective sample size: effectiveN = decay * effectiveN + 1
+            effectiveN = DECAY.mulWad(effectiveN) + WAD;
+
+            // varianceFactor = (sigmaRatio^2 * fSqUp + fSqDown) / effectiveN
             uint256 sigmaRatioSq = sigmaRatio.mulWad(sigmaRatio);
             uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUpWeighted) + fSqDownWeighted).divWad(effectiveN);
-            // sigmaAdjusted = sigmaBase / sqrt(varianceFactor)
-            // sqrt of WAD-scaled value gives 1e9-scaled result, so multiply by 1e9 to get WAD
-            uint256 sqrtVariance = varianceFactor.sqrt() * 1e9;
+
+            // sigma = sigmaBase / sqrt(varianceFactor)
+            uint256 sqrtVariance = varianceFactor.sqrtWad();
             sigma = SIGMA_BASE.divWad(sqrtVariance);
         } else {
             sigma = SIGMA_BASE;
@@ -178,7 +178,7 @@ contract LBCGBM is IIndexEngine {
             zStep = -magnitude.mulWad(sigma).toInt256();
         }
 
-        // Apply scaling factor and update z
+        // z = z + zStep * scalingFactor
         _z += zStep.sMulWad(SCALING_FACTOR.toInt256());
 
         return zToIndex(_z);
@@ -190,7 +190,7 @@ contract LBCGBM is IIndexEngine {
     function indexToZ(uint256 index) internal view returns (int256) {
         // p = (index - lower) / (upper - lower)
         uint256 p = (index - LOWER).divWad(BOUND_RANGE);
-        p = p.clamp(WEI, WAD_MINUS_WEI); // clamp p to keep lnWad safe
+        p = p.clamp(WAD_EPSILON, WAD_MINUS_EPSILON); // clamp p to keep lnWad safe
 
         // logit = ln[p / (1 - p)]
         int256 logit = p.divWad(WAD - p).toInt256().lnWad();
