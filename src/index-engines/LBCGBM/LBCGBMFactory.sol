@@ -31,7 +31,16 @@ contract LBCGBMFactory {
         uint256 initialIndex
     ) external returns (LBCGBM) {
         return new LBCGBM(
-            sigmaBase, quadraticPowerLaw, initialSigmaRatio, varianceScaling, decay, scalingFactor, steepness, lower, upper, initialIndex
+            sigmaBase,
+            quadraticPowerLaw,
+            initialSigmaRatio,
+            varianceScaling,
+            decay,
+            scalingFactor,
+            steepness,
+            lower,
+            upper,
+            initialIndex
         );
     }
 }
