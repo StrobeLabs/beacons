@@ -9,7 +9,7 @@ contract LBCGBMFactory {
     /// @notice Creates a new LBCGBM index engine.
     /// @param sigmaBase The base volatility. Scaled by 1e18.
     /// @param quadraticPowerLaw Whether to use a quadratic or linear power law.
-    /// @param floor The minimum magnitude floor. Scaled by 1e18.
+    /// @param initialSigmaRatio The initial sigma ratio (M_down/M_up). Scaled by 1e18.
     /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     /// @param scalingFactor The scaling factor for z steps. Scaled by 1e18.
     /// @param steepness The steepness of the sigmoid function used to convert between z & index values. Scaled by 1e18.
@@ -20,7 +20,7 @@ contract LBCGBMFactory {
     function createIndexEngine(
         uint256 sigmaBase,
         bool quadraticPowerLaw,
-        uint256 floor,
+        uint256 initialSigmaRatio,
         uint256 decay,
         uint256 scalingFactor,
         uint256 steepness,
@@ -29,7 +29,7 @@ contract LBCGBMFactory {
         uint256 initialIndex
     ) external returns (LBCGBM) {
         return new LBCGBM(
-            sigmaBase, quadraticPowerLaw, floor, decay, scalingFactor, steepness, lower, upper, initialIndex
+            sigmaBase, quadraticPowerLaw, initialSigmaRatio, decay, scalingFactor, steepness, lower, upper, initialIndex
         );
     }
 }

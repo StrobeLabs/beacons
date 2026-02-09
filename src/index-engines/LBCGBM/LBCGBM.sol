@@ -14,8 +14,8 @@ contract LBCGBM is IIndexEngine {
 
     /// @notice Thrown when sigmaBase == 0.
     error InvalidSigmaBase();
-    /// @notice Thrown when floor >= 1.
-    error InvalidFloor();
+    /// @notice Thrown when initialSigmaRatio == 0.
+    error InvalidInitialSigmaRatio();
     /// @notice Thrown when decay > 1.
     error InvalidDecay();
     /// @notice Thrown when scalingFactor == 0.
@@ -41,10 +41,8 @@ contract LBCGBM is IIndexEngine {
     uint256 public immutable SIGMA_BASE;
     /// @notice Power law exponent. False for linear (|z|^1), true for quadratic (|z|^2).
     bool public immutable QUADRATIC_POWER_LAW;
-    /// @notice Minimum magnitude floor. Scaled by 1e18.
-    uint256 public immutable FLOOR;
-    /// @notice (1 - floor). Scaled by 1e18.
-    uint256 public immutable ONE_MINUS_FLOOR;
+    /// @notice Initial sigma ratio (M_down/M_up). Scaled by 1e18.
+    uint256 public immutable INITIAL_SIGMA_RATIO;
     /// @notice EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     uint256 public immutable DECAY;
     /// @notice The scaling factor for z steps. Scaled by 1e18.
@@ -66,7 +64,7 @@ contract LBCGBM is IIndexEngine {
 
     /// @param sigmaBase The base volatility. Scaled by 1e18.
     /// @param quadraticPowerLaw Whether to use a quadratic or linear power law.
-    /// @param floor The minimum magnitude floor. Scaled by 1e18.
+    /// @param initialSigmaRatio The initial sigma ratio (M_down/M_up). Scaled by 1e18.
     /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     /// @param scalingFactor The scaling factor for z steps. Scaled by 1e18.
     /// @param steepness The steepness of the sigmoid function used to convert between z & index values. Scaled by 1e18.
@@ -76,7 +74,7 @@ contract LBCGBM is IIndexEngine {
     constructor(
         uint256 sigmaBase,
         bool quadraticPowerLaw,
-        uint256 floor,
+        uint256 initialSigmaRatio,
         uint256 decay,
         uint256 scalingFactor,
         uint256 steepness,
@@ -85,7 +83,7 @@ contract LBCGBM is IIndexEngine {
         uint256 initialIndex
     ) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
-        if (floor >= WAD) revert InvalidFloor();
+        if (initialSigmaRatio == 0) revert InvalidInitialSigmaRatio();
         if (decay > WAD) revert InvalidDecay();
         if (scalingFactor == 0) revert InvalidScalingFactor();
         if (steepness == 0) revert InvalidSteepness();
@@ -94,13 +92,15 @@ contract LBCGBM is IIndexEngine {
 
         SIGMA_BASE = sigmaBase;
         QUADRATIC_POWER_LAW = quadraticPowerLaw;
-        FLOOR = floor;
-        ONE_MINUS_FLOOR = WAD - floor;
+        INITIAL_SIGMA_RATIO = initialSigmaRatio;
         DECAY = decay;
         SCALING_FACTOR = scalingFactor;
         STEEPNESS = steepness.toInt256();
         LOWER = lower;
         BOUND_RANGE = upper - lower;
+
+        mUpWeighted = WAD;
+        mDownWeighted = initialSigmaRatio;
 
         _z = indexToZ(initialIndex);
     }
@@ -113,10 +113,8 @@ contract LBCGBM is IIndexEngine {
         // Normalize measurement from [0, 1] -> [-1, 1], then take absolute value (|z| = 2 * |measurement - 0.5|)
         uint256 absZ = 2 * (measurement.toInt256() - INT_HALF_WAD).abs();
 
-        // |z|^α = |z|^2 if quadratic; = |z|^1 = |z| if linear
-        uint256 zPowAlpha = QUADRATIC_POWER_LAW ? absZ.mulWad(absZ) : absZ;
-        // floor + (1 - floor) * |z|^α
-        uint256 magnitude = FLOOR + ONE_MINUS_FLOOR.mulWad(zPowAlpha);
+        // magnitude = |z|^α = |z|^2 if quadratic; = |z|^1 = |z| if linear
+        uint256 magnitude = QUADRATIC_POWER_LAW ? absZ.mulWad(absZ) : absZ;
 
         // mUpWeighted = decay * mUpWeighted
         mUpWeighted = DECAY.mulWad(mUpWeighted);
@@ -130,12 +128,8 @@ contract LBCGBM is IIndexEngine {
         uint256 baseStep = magnitude.mulWad(SIGMA_BASE);
         int256 zStep;
         if (up) {
-            // if either side is empty, sigmaRatio = 1 for symmetry
-            // else, sigmaRatio = mDownWeighted / mUpWeighted
-            uint256 sigmaRatio;
-            if (mUpWeighted == 0 || mDownWeighted == 0) sigmaRatio = WAD;
-            else sigmaRatio = mDownWeighted.divWad(mUpWeighted);
-
+            // sigmaRatio = mDownWeighted / mUpWeighted
+            uint256 sigmaRatio = mDownWeighted.divWad(mUpWeighted);
             // zStep = baseStep * ratio
             zStep = baseStep.mulWad(sigmaRatio).toInt256();
         } else {
