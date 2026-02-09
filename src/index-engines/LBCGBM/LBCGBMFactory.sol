@@ -10,6 +10,7 @@ contract LBCGBMFactory {
     /// @param sigmaBase The base volatility. Scaled by 1e18.
     /// @param quadraticPowerLaw Whether to use a quadratic or linear power law.
     /// @param initialSigmaRatio The initial sigma ratio (M_down/M_up). Scaled by 1e18.
+    /// @param varianceScaling Whether to apply variance scaling to normalize total volatility.
     /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     /// @param scalingFactor The scaling factor for z steps. Scaled by 1e18.
     /// @param steepness The steepness of the sigmoid function used to convert between z & index values. Scaled by 1e18.
@@ -21,6 +22,7 @@ contract LBCGBMFactory {
         uint256 sigmaBase,
         bool quadraticPowerLaw,
         uint256 initialSigmaRatio,
+        bool varianceScaling,
         uint256 decay,
         uint256 scalingFactor,
         uint256 steepness,
@@ -29,7 +31,7 @@ contract LBCGBMFactory {
         uint256 initialIndex
     ) external returns (LBCGBM) {
         return new LBCGBM(
-            sigmaBase, quadraticPowerLaw, initialSigmaRatio, decay, scalingFactor, steepness, lower, upper, initialIndex
+            sigmaBase, quadraticPowerLaw, initialSigmaRatio, varianceScaling, decay, scalingFactor, steepness, lower, upper, initialIndex
         );
     }
 }

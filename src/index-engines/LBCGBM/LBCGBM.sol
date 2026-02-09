@@ -43,6 +43,8 @@ contract LBCGBM is IIndexEngine {
     bool public immutable QUADRATIC_POWER_LAW;
     /// @notice Initial sigma ratio (M_down/M_up). Scaled by 1e18.
     uint256 public immutable INITIAL_SIGMA_RATIO;
+    /// @notice Whether to apply variance scaling to normalize total volatility.
+    bool public immutable VARIANCE_SCALING;
     /// @notice EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     uint256 public immutable DECAY;
     /// @notice The scaling factor for z steps. Scaled by 1e18.
@@ -58,6 +60,12 @@ contract LBCGBM is IIndexEngine {
     uint256 public mUpWeighted;
     /// @notice Weighted sum of down magnitudes. Scaled by 1e18.
     uint256 public mDownWeighted;
+    /// @notice Weighted sum of squared up magnitudes. Scaled by 1e18.
+    uint256 public fSqUpWeighted;
+    /// @notice Weighted sum of squared down magnitudes. Scaled by 1e18.
+    uint256 public fSqDownWeighted;
+    /// @notice Effective sample size for variance calculation. Scaled by 1e18.
+    uint256 public effectiveN;
 
     /// @notice Internal latent state which is converted to an index value.
     int256 private _z;
@@ -65,6 +73,7 @@ contract LBCGBM is IIndexEngine {
     /// @param sigmaBase The base volatility. Scaled by 1e18.
     /// @param quadraticPowerLaw Whether to use a quadratic or linear power law.
     /// @param initialSigmaRatio The initial sigma ratio (M_down/M_up). Scaled by 1e18.
+    /// @param varianceScaling Whether to apply variance scaling to normalize total volatility.
     /// @param decay The EMA decay factor. Scaled by 1e18 (cumulative when set to 1).
     /// @param scalingFactor The scaling factor for z steps. Scaled by 1e18.
     /// @param steepness The steepness of the sigmoid function used to convert between z & index values. Scaled by 1e18.
@@ -75,6 +84,7 @@ contract LBCGBM is IIndexEngine {
         uint256 sigmaBase,
         bool quadraticPowerLaw,
         uint256 initialSigmaRatio,
+        bool varianceScaling,
         uint256 decay,
         uint256 scalingFactor,
         uint256 steepness,
@@ -93,6 +103,7 @@ contract LBCGBM is IIndexEngine {
         SIGMA_BASE = sigmaBase;
         QUADRATIC_POWER_LAW = quadraticPowerLaw;
         INITIAL_SIGMA_RATIO = initialSigmaRatio;
+        VARIANCE_SCALING = varianceScaling;
         DECAY = decay;
         SCALING_FACTOR = scalingFactor;
         STEEPNESS = steepness.toInt256();
@@ -101,6 +112,9 @@ contract LBCGBM is IIndexEngine {
 
         mUpWeighted = WAD;
         mDownWeighted = initialSigmaRatio;
+        fSqUpWeighted = WAD;
+        fSqDownWeighted = initialSigmaRatio.mulWad(initialSigmaRatio);
+        effectiveN = WAD;
 
         _z = indexToZ(initialIndex);
     }
@@ -110,31 +124,58 @@ contract LBCGBM is IIndexEngine {
         if (measurement > WAD) revert InvalidMeasurement();
         bool up = measurement > HALF_WAD;
 
+        // Update effective sample size: effectiveN = decay * effectiveN + 1
+        effectiveN = DECAY.mulWad(effectiveN) + WAD;
+
         // Normalize measurement from [0, 1] -> [-1, 1], then take absolute value (|z| = 2 * |measurement - 0.5|)
         uint256 absZ = 2 * (measurement.toInt256() - INT_HALF_WAD).abs();
 
         // magnitude = |z|^α = |z|^2 if quadratic; = |z|^1 = |z| if linear
         uint256 magnitude = QUADRATIC_POWER_LAW ? absZ.mulWad(absZ) : absZ;
+        uint256 magnitudeSq = magnitude.mulWad(magnitude);
 
-        // mUpWeighted = decay * mUpWeighted
+        // Apply decay to weighted sums
         mUpWeighted = DECAY.mulWad(mUpWeighted);
-        // mDownWeighted = decay * mDownWeighted
         mDownWeighted = DECAY.mulWad(mDownWeighted);
+        fSqUpWeighted = DECAY.mulWad(fSqUpWeighted);
+        fSqDownWeighted = DECAY.mulWad(fSqDownWeighted);
 
-        // add magnitude to the side that the measurement was classified to (neutral treated as down)
-        up ? mUpWeighted += magnitude : mDownWeighted += magnitude;
+        // Add magnitude to the side that the measurement was classified to (neutral treated as down)
+        if (up) {
+            mUpWeighted += magnitude;
+            fSqUpWeighted += magnitudeSq;
+        } else {
+            mDownWeighted += magnitude;
+            fSqDownWeighted += magnitudeSq;
+        }
 
-        // magnitude * sigmaBase
-        uint256 baseStep = magnitude.mulWad(SIGMA_BASE);
+        // sigmaRatio = mDownWeighted / mUpWeighted
+        uint256 sigmaRatio = mDownWeighted.divWad(mUpWeighted);
+
+        // Compute sigma (adjusted for variance if enabled)
+        uint256 sigma;
+        if (VARIANCE_SCALING) {
+            // varianceFactor = (sigmaRatio² * fSqUp + fSqDown) / effectiveN
+            uint256 sigmaRatioSq = sigmaRatio.mulWad(sigmaRatio);
+            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUpWeighted) + fSqDownWeighted).divWad(effectiveN);
+            // sigmaAdjusted = sigmaBase / sqrt(varianceFactor)
+            // sqrt of WAD-scaled value gives 1e9-scaled result, so multiply by 1e9 to get WAD
+            uint256 sqrtVariance = varianceFactor.sqrt() * 1e9;
+            sigma = SIGMA_BASE.divWad(sqrtVariance);
+        } else {
+            sigma = SIGMA_BASE;
+        }
+
+        // Compute z step
         int256 zStep;
         if (up) {
-            // sigmaRatio = mDownWeighted / mUpWeighted
-            uint256 sigmaRatio = mDownWeighted.divWad(mUpWeighted);
-            // zStep = baseStep * ratio
-            zStep = baseStep.mulWad(sigmaRatio).toInt256();
+            // sigmaUp = sigma * sigmaRatio
+            uint256 sigmaUp = sigma.mulWad(sigmaRatio);
+            // zStep = magnitude * sigmaUp
+            zStep = magnitude.mulWad(sigmaUp).toInt256();
         } else {
-            // zStep = -baseStep
-            zStep = -baseStep.toInt256();
+            // zStep = -magnitude * sigma
+            zStep = -magnitude.mulWad(sigma).toInt256();
         }
 
         // Apply scaling factor and update z

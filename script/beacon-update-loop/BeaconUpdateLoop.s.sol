@@ -26,6 +26,7 @@ contract BeaconUpdateLoop is Script, StdCheats {
     bool public constant QUADRATIC_POWER_LAW = false;
     uint256 public constant FLOOR = 0;
     uint256 public constant INITIAL_SIGMA_RATIO = WAD; // 1
+    bool public constant VARIANCE_SCALING = false;
     uint256 public constant DECAY = WAD; // 1
 
     uint256 public constant STEEPNESS = WAD / 2; // 0.5
@@ -51,7 +52,7 @@ contract BeaconUpdateLoop is Script, StdCheats {
         DGBM dgbmEngine = new DGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, SCALING_FACTOR);
         CGBM cgbmEngine = new CGBM(SIGMA_BASE, QUADRATIC_POWER_LAW, FLOOR, DECAY, SCALING_FACTOR);
         LBCGBM lbcgbmEngine = new LBCGBM(
-            SIGMA_BASE, QUADRATIC_POWER_LAW, INITIAL_SIGMA_RATIO, DECAY, SCALING_FACTOR, STEEPNESS, LOWER, UPPER, INITIAL_INDEX
+            SIGMA_BASE, QUADRATIC_POWER_LAW, INITIAL_SIGMA_RATIO, VARIANCE_SCALING, DECAY, SCALING_FACTOR, STEEPNESS, LOWER, UPPER, INITIAL_INDEX
         );
         LBDGBM lbdgbmEngine =
             new LBDGBM(THRESHOLD, SIGMA_BASE, POSITIVE_RATE, SCALING_FACTOR, STEEPNESS, LOWER, UPPER, INITIAL_INDEX);
