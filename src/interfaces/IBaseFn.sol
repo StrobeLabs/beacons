@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-/// @title IIndexFn
-/// @notice Interface for index functions that convert predictions into z-space index deltas.
-interface IIndexFn {
+/// @title IBaseFn
+/// @notice Interface for base functions that convert predictions into z-space index deltas.
+interface IBaseFn {
     /// @notice Calculates the z-space index delta from a prediction.
     /// @param prediction The prediction. Scaled by WAD.
     /// @return zDelta The z-space index delta.
