@@ -5,7 +5,7 @@ pragma solidity 0.8.30;
 /// @notice Interface for index functions that convert predictions into z-space index deltas.
 interface IIndexFn {
     /// @notice Calculates the z-space index delta from a prediction.
-    /// @param prediction The prediction.
+    /// @param prediction The prediction. Scaled by WAD.
     /// @return zDelta The z-space index delta.
     function zDelta(uint256 prediction) external view returns (int256);
 }
