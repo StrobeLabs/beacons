@@ -2,14 +2,14 @@
 pragma solidity 0.8.30;
 
 /// @title ITwAvg
-/// @notice Interface implemented by beacons that expose a time weighted average of their index.
+/// @notice Interface for contracts that expose a time weighted average of a value.
 interface ITwAvg {
-    /// @notice Gets the time weighted average.
+    /// @notice Calculates the time weighted average.
     /// @param secondsAgo The number of seconds to look back when computing the time weighted average.
     /// @return twAvg The time weighted average.
-    function twAvg(uint32 secondsAgo) external returns (uint256 twAvg);
+    function twAvg(uint32 secondsAgo) external returns (uint256);
 
-    /// @notice Increases the number of observations that can be stored to help compute time weighted averages.
+    /// @notice Increases the maximum number of observations that can be stored to help compute time weighted averages.
     /// @param newCap The new cardinality cap.
     function increaseCardinalityCap(uint16 newCap) external;
 }

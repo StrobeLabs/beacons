@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IVerifierAdapter} from "../../interfaces/IVerifierAdapter.sol";
+import {IVerifier} from "../../interfaces/IVerifier.sol";
 import {ECDSA} from "@solady/src/utils/ECDSA.sol";
 import {EIP712} from "@solady/src/utils/EIP712.sol";
 import {EfficientHashLib} from "@solady/src/utils/EfficientHashLib.sol";
 
-/// @title ECDSAVerifierAdapter
+/// @title ECDSAVerifier
 /// @notice A verifier that checks if a measurement was signed by a designated signer.
-contract ECDSAVerifierAdapter is EIP712, IVerifierAdapter {
+contract ECDSAVerifier is EIP712, IVerifier {
     /// @notice Thrown when the recovered signer does not match the designated signer.
     error InvalidSigner();
 
@@ -16,7 +16,7 @@ contract ECDSAVerifierAdapter is EIP712, IVerifierAdapter {
     error ProofReplay();
 
     /// @notice The EIP-712 typehash for data that is signed by the signer.
-    bytes32 public constant MEASUREMENT_TYPEHASH = keccak256("Measurement(uint256 value, uint256 nonce)");
+    bytes32 public constant MEASUREMENT_TYPEHASH = keccak256("Measurement(uint256[] measurement, uint256 nonce)");
 
     /// @notice The address authorized to sign measurements.
     address public immutable SIGNER;
@@ -34,25 +34,20 @@ contract ECDSAVerifierAdapter is EIP712, IVerifierAdapter {
         version = "1";
     }
 
-    /// @inheritdoc IVerifierAdapter
+    /// @inheritdoc IVerifier
     /// @dev The proof is the ECDSA signature
-    function verify(bytes calldata proof, bytes calldata inputs) external returns (uint256 measurement) {
+    function verify(bytes calldata proof, bytes calldata inputs) external returns (uint256[] memory measurement) {
         bytes32 proofHash = ECDSA.canonicalHashCalldata(proof);
         if (usedProofs[proofHash]) revert ProofReplay();
         usedProofs[proofHash] = true;
 
         uint256 nonce;
-        (measurement, nonce) = abi.decode(inputs, (uint256, uint256));
+        (measurement, nonce) = abi.decode(inputs, (uint256[], uint256));
         bytes32 _digest = _hashTypedData(EfficientHashLib.hash(abi.encode(MEASUREMENT_TYPEHASH, measurement, nonce)));
 
         // this will revert if the signature is invalid
         address recoveredSigner = ECDSA.recoverCalldata(_digest, proof);
         if (recoveredSigner != SIGNER) revert InvalidSigner();
-    }
-
-    /// @inheritdoc IVerifierAdapter
-    function verifier() external view returns (address) {
-        return address(this);
     }
 
     /// @notice Returns the EIP-712 domain separator.
@@ -64,7 +59,7 @@ contract ECDSAVerifierAdapter is EIP712, IVerifierAdapter {
     /// @notice Returns the EIP-712 digest for a given measurement.
     /// @param measurement The measurement to generate the digest for.
     /// @return The EIP-712 digest.
-    function digest(uint256 measurement, uint256 nonce) external view returns (bytes32) {
+    function digest(uint256[] calldata measurement, uint256 nonce) external view returns (bytes32) {
         return _hashTypedData(EfficientHashLib.hash(abi.encode(MEASUREMENT_TYPEHASH, measurement, nonce)));
     }
 }
