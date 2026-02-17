@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {IBaseFn} from "../../interfaces/IBaseFn.sol";
 import {IBeacon} from "../../interfaces/IBeacon.sol";
-import {IIndexFn} from "../../interfaces/IIndexFn.sol";
 import {IPostprocessor} from "../../interfaces/IPostprocessor.sol";
 import {IPreprocessor} from "../../interfaces/IPreprocessor.sol";
 import {IProofUpdatable} from "../../interfaces/IProofUpdatable.sol";
@@ -18,7 +18,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
 
     IVerifier private _verifier;
     IPreprocessor private _preprocessor;
-    IIndexFn private _indexFn;
+    IBaseFn private _baseFn;
     IPostprocessor private _postprocessor;
     uint256 private _index;
     int256 private _zSpaceIndex;
@@ -29,13 +29,13 @@ contract StandaloneBeacon is IStandaloneBeacon {
     constructor(
         IVerifier verifier_,
         IPreprocessor preprocessor_,
-        IIndexFn indexFn_,
+        IBaseFn baseFn_,
         IPostprocessor postprocessor_,
         uint256 initialIndex_
     ) {
         _verifier = verifier_;
         _preprocessor = preprocessor_;
-        _indexFn = indexFn_;
+        _baseFn = baseFn_;
         _postprocessor = postprocessor_;
         _index = initialIndex_;
     }
@@ -51,8 +51,8 @@ contract StandaloneBeacon is IStandaloneBeacon {
     }
 
     /// @inheritdoc IStandaloneBeacon
-    function indexFn() external view returns (IIndexFn) {
-        return _indexFn;
+    function baseFn() external view returns (IBaseFn) {
+        return _baseFn;
     }
 
     /// @inheritdoc IStandaloneBeacon
@@ -80,7 +80,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
         uint256[] memory measurement = _verifier.verify(proof, inputs);
         uint256 prediction = _preprocessor.calcPrediction(measurement);
 
-        _zSpaceIndex += _indexFn.zDelta(prediction);
+        _zSpaceIndex += _baseFn.zDelta(prediction);
         _index = _postprocessor.transform(_zSpaceIndex);
 
         twAvgState.write(uint32(block.timestamp), _index);
