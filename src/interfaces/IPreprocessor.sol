@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 /// @title IPreprocessor
-/// @notice
+/// @notice Interface for preprocessors that convert raw measurement data into predictions.
 interface IPreprocessor {
     /// @notice Calculates a prediction from measurement data.
     /// @param measurement Measurement data.

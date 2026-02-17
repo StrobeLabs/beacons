@@ -2,9 +2,9 @@
 pragma solidity 0.8.30;
 
 /// @title IVerifier
-/// @notice
+/// @notice Interface for verifiers that validate proofs and extract measurement data.
 interface IVerifier {
-    /// @notice Thrown when a proof has already been used to update the index.
+    /// @notice Thrown when a proof has already been used.
     error ProofReuse();
 
     /// @notice Decodes and verifies a proof and inputs pair. If valid, it extracts measurement data.

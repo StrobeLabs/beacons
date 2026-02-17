@@ -8,7 +8,7 @@ import {IPreprocessor} from "./IPreprocessor.sol";
 import {IProofUpdatable} from "./IProofUpdatable.sol";
 
 /// @title IStandaloneBeacon
-/// @notice
+/// @notice Interface for beacons whose index updates are derived from verifiable measurements.
 interface IStandaloneBeacon is IBeacon, IProofUpdatable {
     /// @notice Returns the beacon's preprocessor.
     /// @return preprocessor The preprocessor.

@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import {IVerifier} from "./IVerifier.sol";
 
 /// @title IProofUpdatable
-/// @notice
+/// @notice Interface for contracts whose state can be updated based on a verifiable proof and inputs pair.
 interface IProofUpdatable {
     /// @notice Updates the implementation's state based on a proof and inputs pair.
     /// @param proof The proof of valid inputs.
@@ -14,5 +14,5 @@ interface IProofUpdatable {
 
     /// @notice Returns the implementation's verifier.
     /// @return verifier The verifier.
-    function verifier() external view returns (IVerifier verifier);
+    function verifier() external view returns (IVerifier);
 }

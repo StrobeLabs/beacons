@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 /// @title IIndexFn
-/// @notice
+/// @notice Interface for index functions that convert predictions into z-space index deltas.
 interface IIndexFn {
     /// @notice Calculates the z-space index delta from a prediction.
     /// @param prediction The prediction.

@@ -4,9 +4,9 @@ pragma solidity 0.8.30;
 import {ITwAvg} from "./ITwAvg.sol";
 
 /// @title IBeacon
-/// @notice The interface that all beacons implement.
+/// @notice Interface that all beacons implement.
 interface IBeacon is ITwAvg {
-    /// @notice Event emitted when the beacon's index is updated (verifiable beacons) or queried (composite beacons).
+    /// @notice Emitted when the beacon's index is updated.
     /// @param index The new value of the index.
     event IndexUpdated(uint256 index);
 
