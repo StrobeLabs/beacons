@@ -15,6 +15,10 @@ contract Identity is Base {
     /// @inheritdoc IPreprocessor
     function calcPrediction(uint256[] memory measurement) external view returns (uint256) {
         if (measurement.length != MEASUREMENT_LENGTH) revert InvalidMeasurementLength();
+
+        uint256 m = measurement[0];
+        if (m > MAX_MEASUREMENT) revert InvalidMeasurement();
+
         return FixedPointMathLib.divWad(measurement[0], MEASUREMENT_SCALE);
     }
 }

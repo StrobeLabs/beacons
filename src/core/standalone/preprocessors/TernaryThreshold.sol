@@ -4,7 +4,6 @@ pragma solidity 0.8.30;
 import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
 import {WAD} from "../../../libraries/Constants.sol";
 import {Base} from "./base/Base.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 /// @title TernaryThreshold
 /// @notice A preprocessor that returns a binary classification based on the dominant relevant class. Returns WAD if the
@@ -24,7 +23,7 @@ contract TernaryThreshold is Base {
         uint256 m1 = measurement[1];
         uint256 m2 = measurement[2];
 
-        // in ties, we favor the irrelevant class, then positive, then negative
+        // in ties with irrelevant class, we revert; in ties between positive/negative, positive wins
         if (m0 >= m1 && m0 >= m2) revert IrrelevantClassification();
         if (m1 >= m2) return WAD;
         return 0;

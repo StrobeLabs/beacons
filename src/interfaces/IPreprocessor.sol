@@ -10,6 +10,12 @@ interface IPreprocessor {
     /// @notice Thrown when the length of the measurement array does not match the expected length.
     error InvalidMeasurementLength();
 
+    /// @notice Thrown when the measurement > type(uint256).max / WAD.
+    error InvalidMeasurement();
+
+    /// @notice Thrown when the irrelevant class has the highest measurement value.
+    error IrrelevantClassification();
+
     /// @notice Calculates a prediction from measurement data.
     /// @param measurement Measurement data.
     /// @return prediction The prediction. Scaled by WAD.

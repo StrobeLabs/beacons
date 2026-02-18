@@ -8,6 +8,7 @@ import {Test} from "forge-std/Test.sol";
 
 contract ThresholdTest is Test {
     uint256 public constant MAX_MEASUREMENT_SCALE = type(uint256).max / WAD;
+    uint256 public constant MAX_DYNAMIC_ARRAY_LENGTH = 1000;
 
     function testFuzz_calcPrediction(uint256 measurementScale, uint256 threshold, uint256 measurement) public {
         measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
@@ -32,14 +33,13 @@ contract ThresholdTest is Test {
         new Threshold(measurementScale, threshold);
     }
 
-    function testFuzz_InvalidMeasurementLength(uint256 measurementScale, uint256 threshold, uint256 measurement)
-        public
-    {
+    function testFuzz_InvalidMeasurementLength(uint256 measurementScale, uint256 threshold, uint256 mCount) public {
         measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
         Threshold preprocessor = new Threshold(measurementScale, threshold);
 
-        uint256[] memory measurements = new uint256[](2);
-        measurements[0] = measurement;
+        mCount = bound(mCount, 0, MAX_DYNAMIC_ARRAY_LENGTH);
+        vm.assume(mCount != 1);
+        uint256[] memory measurements = new uint256[](mCount);
 
         vm.expectRevert(IPreprocessor.InvalidMeasurementLength.selector);
         preprocessor.calcPrediction(measurements);
