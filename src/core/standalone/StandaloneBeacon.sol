@@ -3,10 +3,10 @@ pragma solidity 0.8.30;
 
 import {IBaseFn} from "../../interfaces/IBaseFn.sol";
 import {IBeacon} from "../../interfaces/IBeacon.sol";
-import {IPostprocessor} from "../../interfaces/IPostprocessor.sol";
 import {IPreprocessor} from "../../interfaces/IPreprocessor.sol";
 import {IProofUpdatable} from "../../interfaces/IProofUpdatable.sol";
 import {IStandaloneBeacon} from "../../interfaces/IStandaloneBeacon.sol";
+import {ITransform} from "../../interfaces/ITransform.sol";
 import {ITwAvg} from "../../interfaces/ITwAvg.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
 import {TwAvg} from "../../libraries/TwAvg.sol";
@@ -19,7 +19,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
     IVerifier private _verifier;
     IPreprocessor private _preprocessor;
     IBaseFn private _baseFn;
-    IPostprocessor private _postprocessor;
+    ITransform private _transform;
     uint256 private _index;
     int256 private _zSpaceIndex;
 
@@ -30,13 +30,13 @@ contract StandaloneBeacon is IStandaloneBeacon {
         IVerifier verifier_,
         IPreprocessor preprocessor_,
         IBaseFn baseFn_,
-        IPostprocessor postprocessor_,
+        ITransform transform_,
         uint256 initialIndex_
     ) {
         _verifier = verifier_;
         _preprocessor = preprocessor_;
         _baseFn = baseFn_;
-        _postprocessor = postprocessor_;
+        _transform = transform_;
         _index = initialIndex_;
     }
 
@@ -56,8 +56,8 @@ contract StandaloneBeacon is IStandaloneBeacon {
     }
 
     /// @inheritdoc IStandaloneBeacon
-    function postprocessor() external view returns (IPostprocessor) {
-        return _postprocessor;
+    function transform() external view returns (ITransform) {
+        return _transform;
     }
 
     /// @inheritdoc IBeacon
@@ -81,7 +81,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
         uint256 prediction = _preprocessor.calcPrediction(measurement);
 
         _zSpaceIndex += _baseFn.zDelta(prediction);
-        _index = _postprocessor.transform(_zSpaceIndex);
+        _index = _transform.toIndex(_zSpaceIndex);
 
         twAvgState.write(uint32(block.timestamp), _index);
         emit IndexUpdated(_index);
