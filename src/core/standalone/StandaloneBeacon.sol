@@ -81,7 +81,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
         uint256 prediction = _preprocessor.calcPrediction(measurement);
 
         _zSpaceIndex += _baseFn.zDelta(prediction);
-        _index = _transform.transform(_zSpaceIndex);
+        _index = _transform.toIndex(_zSpaceIndex);
 
         twAvgState.write(uint32(block.timestamp), _index);
         emit IndexUpdated(_index);
