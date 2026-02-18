@@ -7,11 +7,10 @@ import {WAD} from "../../../src/libraries/Constants.sol";
 import {Test} from "forge-std/Test.sol";
 
 contract ThresholdTest is Test {
-    function testFuzz_calcPrediction(uint256 measurementScale, uint256 threshold, uint256 measurement) public {
-        measurementScale = bound(measurementScale, 1, type(uint256).max);
-        threshold = bound(threshold, 0, measurementScale);
-        measurement = bound(measurement, 0, measurementScale);
+    uint256 public constant MAX_MEASUREMENT_SCALE = type(uint256).max / WAD;
 
+    function testFuzz_calcPrediction(uint256 measurementScale, uint256 threshold, uint256 measurement) public {
+        measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
         Threshold preprocessor = new Threshold(measurementScale, threshold);
 
         uint256[] memory measurements = new uint256[](1);
@@ -22,35 +21,21 @@ contract ThresholdTest is Test {
         assertEq(prediction, expectedPrediction);
     }
 
-    function testFuzz_ThresholdTooLarge(uint256 measurementScale, uint256 threshold) public {
-        measurementScale = bound(measurementScale, 1, type(uint256).max - 1);
-        threshold = bound(threshold, measurementScale + 1, type(uint256).max);
-
-        vm.expectRevert(Threshold.ThresholdTooLarge.selector);
-        new Threshold(measurementScale, threshold);
+    function testFuzz_InvalidMeasurementScale_Zero(uint256 threshold) public {
+        vm.expectRevert(IPreprocessor.InvalidMeasurementScale.selector);
+        new Threshold(0, threshold);
     }
 
-    function testFuzz_MeasurementTooLarge(uint256 measurementScale, uint256 threshold, uint256 measurement) public {
-        measurementScale = bound(measurementScale, 1, type(uint256).max - 1);
-        threshold = bound(threshold, 0, measurementScale);
-        measurement = bound(measurement, measurementScale + 1, type(uint256).max);
-
-        Threshold preprocessor = new Threshold(measurementScale, threshold);
-
-        uint256[] memory measurements = new uint256[](1);
-        measurements[0] = measurement;
-
-        vm.expectRevert(Threshold.MeasurementTooLarge.selector);
-        preprocessor.calcPrediction(measurements);
+    function testFuzz_InvalidMeasurementScale_TooLarge(uint256 measurementScale, uint256 threshold) public {
+        measurementScale = bound(measurementScale, MAX_MEASUREMENT_SCALE + 1, type(uint256).max);
+        vm.expectRevert(IPreprocessor.InvalidMeasurementScale.selector);
+        new Threshold(measurementScale, threshold);
     }
 
     function testFuzz_InvalidMeasurementLength(uint256 measurementScale, uint256 threshold, uint256 measurement)
         public
     {
-        measurementScale = bound(measurementScale, 1, type(uint256).max);
-        threshold = bound(threshold, 0, measurementScale);
-        measurement = bound(measurement, 0, measurementScale);
-
+        measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
         Threshold preprocessor = new Threshold(measurementScale, threshold);
 
         uint256[] memory measurements = new uint256[](2);
