@@ -7,7 +7,7 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title DGBM
-/// @notice A base function that transforms a binary prediction into a z-space index delta.
+/// @notice A base function that transforms a binary prediction into a log return.
 contract DGBM is IBaseFn {
     using FixedPointMathLib for *;
     using SafeCastLib for uint256;
