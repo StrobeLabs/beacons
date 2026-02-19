@@ -99,4 +99,18 @@ contract TernaryToBinaryTest is Test {
         vm.expectRevert(IPreprocessor.InvalidMeasurement.selector);
         preprocessor.calcPrediction(measurements);
     }
+
+    function testFuzz_ZeroRelevantClassification(uint256 measurementScale, uint256 threshold) public {
+        measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
+        threshold = bound(threshold, 0, measurementScale);
+        TernaryToBinary preprocessor = new TernaryToBinary(measurementScale, threshold);
+
+        uint256[] memory measurements = new uint256[](3);
+        measurements[0] = threshold > 0 ? bound(threshold, 0, threshold - 1) : 0;
+        measurements[1] = 0;
+        measurements[2] = 0;
+
+        vm.expectRevert(TernaryToBinary.ZeroRelevantClassification.selector);
+        preprocessor.calcPrediction(measurements);
+    }
 }
