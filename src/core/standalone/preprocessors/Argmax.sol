@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma solidity 0.8.30;
+
+import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
+import {WAD} from "../../../libraries/Constants.sol";
+import {Base} from "./base/Base.sol";
+
+/// @title Argmax
+/// @notice A preprocessor that returns the index of the largest element in the measurement array scaled by WAD.
+/// @dev The measurement array should be at least 2 elements long. If the element in 0th index is the largest, reverts.
+contract Argmax is Base {
+    constructor(uint256 measurementScale) Base(measurementScale, 0) {}
+
+    /// @inheritdoc IPreprocessor
+    function calcPrediction(uint256[] memory measurement) external pure returns (uint256) {
+        uint256 len = measurement.length;
+        if (len < 2) revert InvalidMeasurementLength();
+
+        // if there are ties, first index is returned
+        uint256 largestM;
+        uint256 largestIndex;
+        for (uint256 i; i < len; i++) {
+            uint256 m = measurement[i];
+            if (m > largestM) (largestM, largestIndex) = (m, i);
+        }
+
+        if (largestIndex == 0) revert IrrelevantClassification();
+        return largestIndex * WAD;
+    }
+}

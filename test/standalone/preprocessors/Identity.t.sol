@@ -8,14 +8,15 @@ import {Test} from "forge-std/Test.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 contract IdentityTest is Test {
+    uint256 public constant MAX_MEASUREMENT = type(uint256).max / WAD;
     uint256 public constant MAX_MEASUREMENT_SCALE = type(uint256).max / WAD;
+    uint256 public constant MAX_DYNAMIC_ARRAY_LENGTH = 1000;
 
     function testFuzz_calcPrediction(uint256 measurementScale, uint256 measurement) public {
         measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
-        measurement = bound(measurement, 0, measurementScale);
-
         Identity preprocessor = new Identity(measurementScale);
 
+        measurement = bound(measurement, 0, MAX_MEASUREMENT);
         uint256[] memory measurements = new uint256[](1);
         measurements[0] = measurement;
 
@@ -24,40 +25,38 @@ contract IdentityTest is Test {
         assertEq(prediction, expectedPrediction);
     }
 
-    function test_ZeroMeasurementScale_TooSmall() public {
-        vm.expectRevert(Identity.InvalidMeasurementScale.selector);
+    function test_InvalidMeasurementScale_Zero() public {
+        vm.expectRevert(IPreprocessor.InvalidMeasurementScale.selector);
         new Identity(0);
     }
 
-    function testFuzz_ZeroMeasurementScale_TooLarge(uint256 measurementScale) public {
+    function testFuzz_InvalidMeasurementScale_TooLarge(uint256 measurementScale) public {
         measurementScale = bound(measurementScale, MAX_MEASUREMENT_SCALE + 1, type(uint256).max);
-        vm.expectRevert(Identity.InvalidMeasurementScale.selector);
+        vm.expectRevert(IPreprocessor.InvalidMeasurementScale.selector);
         new Identity(measurementScale);
     }
 
-    function testFuzz_MeasurementTooLarge(uint256 measurementScale, uint256 measurement) public {
+    function testFuzz_InvalidMeasurementLength(uint256 measurementScale, uint256 mCount) public {
         measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
-        measurement = bound(measurement, measurementScale + 1, type(uint256).max);
-
         Identity preprocessor = new Identity(measurementScale);
 
-        uint256[] memory measurements = new uint256[](1);
-        measurements[0] = measurement;
+        mCount = bound(mCount, 0, MAX_DYNAMIC_ARRAY_LENGTH);
+        vm.assume(mCount != 1);
+        uint256[] memory measurements = new uint256[](mCount);
 
-        vm.expectRevert(Identity.MeasurementTooLarge.selector);
+        vm.expectRevert(IPreprocessor.InvalidMeasurementLength.selector);
         preprocessor.calcPrediction(measurements);
     }
 
-    function testFuzz_InvalidMeasurementLength(uint256 measurementScale, uint256 measurement) public {
+    function testFuzz_InvalidMeasurement(uint256 measurementScale, uint256 measurement) public {
         measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
-        measurement = bound(measurement, 0, measurementScale);
-
         Identity preprocessor = new Identity(measurementScale);
 
-        uint256[] memory measurements = new uint256[](2);
+        measurement = bound(measurement, MAX_MEASUREMENT + 1, type(uint256).max);
+        uint256[] memory measurements = new uint256[](1);
         measurements[0] = measurement;
 
-        vm.expectRevert(IPreprocessor.InvalidMeasurementLength.selector);
+        vm.expectRevert(IPreprocessor.InvalidMeasurement.selector);
         preprocessor.calcPrediction(measurements);
     }
 }
