@@ -51,6 +51,14 @@ contract TernaryToBinaryTest is Test {
         new TernaryToBinary(measurementScale, threshold);
     }
 
+    function testFuzz_InvalidThreshold(uint256 measurementScale, uint256 threshold) public {
+        measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
+        threshold = bound(threshold, measurementScale + 1, type(uint256).max);
+
+        vm.expectRevert(TernaryToBinary.InvalidThreshold.selector);
+        new TernaryToBinary(measurementScale, threshold);
+    }
+
     function testFuzz_InvalidMeasurementLength(uint256 measurementScale, uint256 threshold, uint256 mCount) public {
         measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
         threshold = bound(threshold, 0, measurementScale);

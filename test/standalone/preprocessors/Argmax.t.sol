@@ -5,7 +5,6 @@ import {Argmax} from "../../../src/core/standalone/preprocessors/Argmax.sol";
 import {IPreprocessor} from "../../../src/interfaces/IPreprocessor.sol";
 import {WAD} from "../../../src/libraries/Constants.sol";
 import {Test} from "forge-std/Test.sol";
-import {console} from "forge-std/console.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 contract ArgmaxTest is Test {
@@ -37,11 +36,6 @@ contract ArgmaxTest is Test {
 
         if (expectedLargestIndex == 0) vm.expectRevert(IPreprocessor.IrrelevantClassification.selector);
         uint256 largestIndex = preprocessor.calcPrediction(measurements);
-        for (uint256 i; i < mCount; i++) {
-            console.log("measurements[", i, "]", measurements[i]);
-        }
-        console.log("largestIndex", largestIndex);
-        console.log("expectedLargestIndex", expectedLargestIndex);
         if (expectedLargestIndex != 0) assertEq(largestIndex, expectedLargestIndex);
     }
 

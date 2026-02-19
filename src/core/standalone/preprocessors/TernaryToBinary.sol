@@ -16,7 +16,7 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 contract TernaryToBinary is Base {
     using FixedPointMathLib for uint256;
 
-    /// @notice Thrown when the threshold is greater than the measurement scale.
+    /// @notice Thrown when threshold > measurementScale.
     error InvalidThreshold();
 
     /// @notice Thrown when the relevant classification (pPos + pNeg) == 0.
@@ -27,7 +27,7 @@ contract TernaryToBinary is Base {
     uint256 public immutable THRESHOLD;
 
     constructor(uint256 measurementScale, uint256 threshold) Base(measurementScale, 3) {
-        if (threshold > MEASUREMENT_SCALE) revert InvalidThreshold();
+        if (threshold > measurementScale) revert InvalidThreshold();
         THRESHOLD = threshold;
     }
 
