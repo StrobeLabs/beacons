@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma solidity 0.8.30;
+
+import {IBaseFn} from "../../../interfaces/IBaseFn.sol";
+import {HALF_WAD, WAD} from "../../../libraries/Constants.sol";
+import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+
+/// @title CGBM
+/// @notice A base function that transforms a binary prediction into a log return.
+contract CGBM is IBaseFn {
+    using FixedPointMathLib for *;
+    using SafeCastLib for *;
+
+    /// @notice Thrown when sigmaBase == 0.
+    error InvalidSigmaBase();
+    /// @notice Thrown when scalingFactor == 0.
+    error InvalidScalingFactor();
+    /// @notice Thrown when decay > 1.
+    error InvalidDecay();
+    /// @notice Thrown when initialSigmaRatio == 0.
+    error InvalidInitialSigmaRatio();
+
+    /// @notice The base volatility. Scaled by WAD.
+    uint256 public immutable SCALED_SIGMA_BASE;
+    /// @notice Power law exponent. Scaled by WAD.
+    int256 public immutable ALPHA;
+    /// @notice EMA decay factor. Scaled by WAD (cumulative when set to 1).
+    uint256 public immutable DECAY;
+    /// @notice Whether to apply variance scaling to normalize total volatility.
+    bool public immutable VARIANCE_SCALING;
+
+    /// @notice Decay-adjusted sum of positive magnitudes. Scaled by WAD.
+    uint256 public mUp;
+    /// @notice Decay-adjusted sum of negative magnitudes. Scaled by WAD.
+    uint256 public mDown;
+    /// @notice Decay-adjusted sum of squared positive magnitudes. Scaled by WAD.
+    uint256 public fSqUp;
+    /// @notice Decay-adjusted sum of squared negative magnitudes. Scaled by WAD.
+    uint256 public fSqDown;
+    /// @notice Decay-adjusted sample size for variance calculation. Scaled by WAD.
+    uint256 public effectiveN;
+
+    /// @dev All parameters are scaled by WAD.
+    constructor(
+        uint256 sigmaBase,
+        uint256 scalingFactor,
+        uint256 alpha,
+        uint256 decay,
+        uint256 initialSigmaRatio,
+        bool varianceScaling
+    ) {
+        if (sigmaBase == 0) revert InvalidSigmaBase();
+        if (scalingFactor == 0) revert InvalidScalingFactor();
+        if (decay > WAD) revert InvalidDecay();
+        if (initialSigmaRatio == 0) revert InvalidInitialSigmaRatio();
+
+        SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
+        ALPHA = alpha.toInt256();
+        DECAY = decay;
+        VARIANCE_SCALING = varianceScaling;
+
+        mUp = WAD;
+        mDown = initialSigmaRatio;
+
+        if (VARIANCE_SCALING) {
+            fSqUp = WAD;
+            fSqDown = initialSigmaRatio.mulWad(initialSigmaRatio);
+            effectiveN = WAD;
+        }
+    }
+
+    /// @inheritdoc IBaseFn
+    function zDelta(uint256 prediction) external returns (int256) {
+        if (prediction > WAD) revert InvalidPrediction();
+        // when prediction equals 0.5, treated as negative
+        bool pos = prediction > HALF_WAD;
+
+        // normalize prediction from [0, 1] -> [-1, 1], then take absolute value (|2 * prediction - 1|)
+        uint256 normP = pos ? (2 * prediction - WAD) : (WAD - 2 * prediction);
+        // magnitude = normP^α
+        uint256 m = normP.toInt256().powWad(ALPHA).toUint256();
+
+        // decay mUp and mDown, then add magnitude to the appropriate sum
+        mUp = DECAY.mulWad(mUp);
+        mDown = DECAY.mulWad(mDown);
+        pos ? mUp += m : mDown += m;
+
+        // sigmaRatio = mDown / mUp
+        uint256 sigmaRatio = mDown.divWad(mUp);
+
+        // sigma = sigmaBase * scalingFactor
+        uint256 sigma = SCALED_SIGMA_BASE;
+        if (VARIANCE_SCALING) {
+            // magnitude^2
+            uint256 mSq = m.mulWad(m);
+
+            // decay fSqUp and fSqDown, then add magnitude^2 to the appropriate sum
+            fSqUp = DECAY.mulWad(fSqUp);
+            fSqDown = DECAY.mulWad(fSqDown);
+            pos ? fSqUp += mSq : fSqDown += mSq;
+
+            // decay effectiveN, then add 1
+            effectiveN = DECAY.mulWad(effectiveN) + WAD;
+
+            // varianceFactor = (sigmaRatio^2 * fSqUp + fSqDown) / effectiveN
+            uint256 sigmaRatioSq = sigmaRatio.mulWad(sigmaRatio);
+            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUp) + fSqDown).divWad(effectiveN);
+
+            // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
+            uint256 sqrtVariance = varianceFactor.sqrtWad();
+            sigma = SCALED_SIGMA_BASE.divWad(sqrtVariance);
+        }
+
+        // zDelta =
+        // positive: magnitude * sigma * sigmaRatio
+        // negative: -magnitude * sigma
+        return pos ? m.mulWad(sigma).mulWad(sigmaRatio).toInt256() : -m.mulWad(sigma).toInt256();
+    }
+}
