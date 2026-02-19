@@ -7,23 +7,25 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title DGBM
-/// @notice A base function that transforms a binary prediction into a log return.
+/// @notice A base function that transforms a binary classification into a log return.
 contract DGBM is IBaseFn {
     using FixedPointMathLib for *;
     using SafeCastLib for uint256;
 
     /// @notice Thrown when the sigmaBase == 0.
     error InvalidSigmaBase();
+    /// @notice Thrown when scalingFactor == 0.
+    error InvalidScalingFactor();
     /// @notice Thrown when decay > WAD.
     error InvalidDecay();
     /// @notice Thrown when positiveRate == 0 || positiveRate >= WAD.
     error InvalidPositiveRate();
 
-    /// @notice Base zDelta scaled by scalingFactor. Scaled by WAD.
+    /// @notice The base volatility scaled by scalingFactor. Scaled by WAD.
     uint256 public immutable SCALED_SIGMA_BASE;
-    /// @notice Base zDelta scaled by scalingFactor and negated. Scaled by WAD.
+    /// @notice The base volatility scaled by scalingFactor and negated. Scaled by WAD.
     int256 public immutable NEG_SCALED_SIGMA_BASE;
-    /// @notice The factor used to decay the positive and negative classification counts. Scaled by WAD, [0,1].
+    /// @notice EMA decay factor. Scaled by WAD (cumulative when set to 1).
     uint256 public immutable DECAY;
 
     /// @notice Decay-adjusted positive classification count. Scaled by WAD.
@@ -32,8 +34,9 @@ contract DGBM is IBaseFn {
     uint256 public nDown;
 
     /// @dev All parameters are scaled by WAD.
-    constructor(uint256 sigmaBase, uint256 decay, uint256 scalingFactor, uint256 initialPositiveRate) {
+    constructor(uint256 sigmaBase, uint256 scalingFactor, uint256 decay, uint256 initialPositiveRate) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
+        if (scalingFactor == 0) revert InvalidScalingFactor();
         if (decay > WAD) revert InvalidDecay();
         if (initialPositiveRate == 0 || initialPositiveRate >= WAD) revert InvalidPositiveRate();
 
