@@ -48,7 +48,7 @@ contract DGBM is IBaseFn {
 
     /// @inheritdoc IBaseFn
     function zDelta(uint256 prediction) external returns (int256) {
-        // determine if prediction is negative, positive, or irrelevant
+        // determine if prediction is negative, positive, or invalid
         bool pos;
         if (prediction == 0) pos = false;
         else if (prediction == WAD) pos = true;
