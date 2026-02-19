@@ -22,9 +22,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
     ITransform private _transform;
     uint256 private _index;
     int256 private _zSpaceIndex;
-
-    /// @notice The state used to track and calculate a time weighted average of index.
-    TwAvg.State public twAvgState;
+    TwAvg.State private _twAvgState;
 
     constructor(
         IVerifier verifier_,
@@ -38,6 +36,8 @@ contract StandaloneBeacon is IStandaloneBeacon {
         _baseFn = baseFn_;
         _transform = transform_;
         _index = initialIndex_;
+
+        _twAvgState.initialize(uint32(block.timestamp));
     }
 
     /// @inheritdoc IProofUpdatable
@@ -67,12 +67,12 @@ contract StandaloneBeacon is IStandaloneBeacon {
 
     /// @inheritdoc ITwAvg
     function twAvg(uint32 secondsAgo) external view returns (uint256) {
-        return twAvgState.timeWeightedAvg(secondsAgo, uint32(block.timestamp), _index);
+        return _twAvgState.timeWeightedAvg(secondsAgo, uint32(block.timestamp), _index);
     }
 
     /// @inheritdoc ITwAvg
     function increaseCardinalityCap(uint16 newCap) external {
-        twAvgState.increaseCardinalityCap(newCap);
+        _twAvgState.increaseCardinalityCap(newCap);
     }
 
     /// @inheritdoc IProofUpdatable
@@ -83,7 +83,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
         _zSpaceIndex += _baseFn.zDelta(prediction);
         _index = _transform.toIndex(_zSpaceIndex);
 
-        twAvgState.write(uint32(block.timestamp), _index);
+        _twAvgState.write(uint32(block.timestamp), _index);
         emit IndexUpdated(_index);
     }
 }
