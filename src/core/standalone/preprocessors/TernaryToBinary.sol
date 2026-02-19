@@ -2,7 +2,6 @@
 pragma solidity 0.8.30;
 
 import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
-import {WAD} from "../../../libraries/Constants.sol";
 import {Base} from "./base/Base.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
