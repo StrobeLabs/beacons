@@ -16,48 +16,49 @@ import {TwAvg} from "../../libraries/TwAvg.sol";
 contract StandaloneBeacon is IStandaloneBeacon {
     using TwAvg for TwAvg.State;
 
-    IVerifier private _verifier;
-    IPreprocessor private _preprocessor;
-    IBaseFn private _baseFn;
-    ITransform private _transform;
+    IVerifier private immutable VERIFIER;
+    IPreprocessor private immutable PREPROCESSOR;
+    IBaseFn private immutable BASE_FN;
+    ITransform private immutable TRANSFORM;
+
     uint256 private _index;
     int256 private _zSpaceIndex;
     TwAvg.State private _twAvgState;
 
     constructor(
-        IVerifier verifier_,
-        IPreprocessor preprocessor_,
-        IBaseFn baseFn_,
-        ITransform transform_,
-        uint256 initialIndex_
+        IVerifier _verifier,
+        IPreprocessor _preprocessor,
+        IBaseFn _baseFn,
+        ITransform _transform,
+        uint256 _initialIndex
     ) {
-        _verifier = verifier_;
-        _preprocessor = preprocessor_;
-        _baseFn = baseFn_;
-        _transform = transform_;
-        _index = initialIndex_;
+        VERIFIER = _verifier;
+        PREPROCESSOR = _preprocessor;
+        BASE_FN = _baseFn;
+        TRANSFORM = _transform;
+        _index = _initialIndex;
 
         _twAvgState.initialize(uint32(block.timestamp));
     }
 
     /// @inheritdoc IProofUpdatable
     function verifier() external view returns (IVerifier) {
-        return _verifier;
+        return VERIFIER;
     }
 
     /// @inheritdoc IStandaloneBeacon
     function preprocessor() external view returns (IPreprocessor) {
-        return _preprocessor;
+        return PREPROCESSOR;
     }
 
     /// @inheritdoc IStandaloneBeacon
     function baseFn() external view returns (IBaseFn) {
-        return _baseFn;
+        return BASE_FN;
     }
 
     /// @inheritdoc IStandaloneBeacon
     function transform() external view returns (ITransform) {
-        return _transform;
+        return TRANSFORM;
     }
 
     /// @inheritdoc IBeacon
@@ -77,11 +78,11 @@ contract StandaloneBeacon is IStandaloneBeacon {
 
     /// @inheritdoc IProofUpdatable
     function update(bytes calldata proof, bytes calldata inputs) external {
-        uint256[] memory measurement = _verifier.verify(proof, inputs);
-        uint256 prediction = _preprocessor.calcPrediction(measurement);
+        uint256[] memory measurement = VERIFIER.verify(proof, inputs);
+        uint256 prediction = PREPROCESSOR.calcPrediction(measurement);
 
-        _zSpaceIndex += _baseFn.zDelta(prediction);
-        _index = _transform.toIndex(_zSpaceIndex);
+        _zSpaceIndex += BASE_FN.zDelta(prediction);
+        _index = TRANSFORM.toIndex(_zSpaceIndex);
 
         _twAvgState.write(uint32(block.timestamp), _index);
         emit IndexUpdated(_index);
