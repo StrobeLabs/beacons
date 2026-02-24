@@ -60,16 +60,20 @@ contract SimplexCGBM is IGroupFn {
     }
 
     /// @inheritdoc IGroupFn
-    function zDeltas(uint256[] memory prediction) external view returns (int256[] memory deltas) {
+    function zSpaceIndices(int256[] memory oldZSpaceIndices, uint256[] memory prediction)
+        external
+        view
+        returns (int256[] memory newZSpaceIndices)
+    {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
-        deltas = new int256[](NUM_CLASSES);
+        int256[] memory zDeltas = new int256[](NUM_CLASSES);
 
         // if no irrelevant class, compute deltas directly
         if (!HAS_IRRELEVANT_CLASS) {
             // delta[i] = scaledSigmaBase * (q[i] - p[i])
             for (uint256 i; i < NUM_CLASSES; i++) {
                 int256 diff = prediction[i].toInt256() - classProbs[i].toInt256();
-                deltas[i] = SCALED_SIGMA_BASE.sMulWad(diff);
+                zDeltas[i] = SCALED_SIGMA_BASE.sMulWad(diff);
             }
         } else {
             // renormalize predictions and classProbs excluding the irrelevant class (index 0)
@@ -86,8 +90,13 @@ contract SimplexCGBM is IGroupFn {
                 uint256 qNorm = prediction[i].divWad(predSum);
                 uint256 pNorm = classProbs[i].divWad(probSum);
                 int256 diff = qNorm.toInt256() - pNorm.toInt256();
-                deltas[i] = SCALED_SIGMA_BASE.sMulWad(diff);
+                zDeltas[i] = SCALED_SIGMA_BASE.sMulWad(diff);
             }
+        }
+
+        newZSpaceIndices = new int256[](NUM_CLASSES);
+        for (uint256 i; i < NUM_CLASSES; i++) {
+            newZSpaceIndices[i] = oldZSpaceIndices[i] + zDeltas[i];
         }
     }
 }

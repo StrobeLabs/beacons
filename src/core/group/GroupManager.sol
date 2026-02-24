@@ -59,12 +59,8 @@ contract GroupManager is IGroupManager {
 
     function update(bytes calldata proof, bytes calldata inputs) external {
         uint256[] memory prediction = VERIFIER.verify(proof, inputs);
-        int256[] memory zDeltas = GROUP_FN.zDeltas(prediction);
-        if (zDeltas.length != BEACON_COUNT) revert InvalidZDeltasLength();
-
-        for (uint256 i = 0; i < BEACON_COUNT; i++) {
-            _zSpaceIndices[i] += zDeltas[i];
-        }
+        _zSpaceIndices = GROUP_FN.zSpaceIndices(_zSpaceIndices, prediction);
+        if (_zSpaceIndices.length != BEACON_COUNT) revert InvalidZSpaceIndicesLength();
 
         _indices = GROUP_TRANSFORM.toIndices(_zSpaceIndices);
         if (_indices.length != BEACON_COUNT) revert InvalidIndicesLength();

@@ -60,9 +60,12 @@ contract SimplexDGBM is IGroupFn {
     }
 
     /// @inheritdoc IGroupFn
-    function zDeltas(uint256[] memory prediction) external view returns (int256[] memory deltas) {
+    function zSpaceIndices(int256[] memory oldZSpaceIndices, uint256[] memory prediction)
+        external
+        view
+        returns (int256[] memory)
+    {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
-        deltas = new int256[](NUM_CLASSES);
 
         // find largest prediction (argmax)
         (uint256 maxVal, uint256 maxIdx) = (prediction[0], 0);
@@ -75,7 +78,8 @@ contract SimplexDGBM is IGroupFn {
 
         if (HAS_IRRELEVANT_CLASS && maxIdx == 0) revert IrrelevantPrediction();
 
-        // only the winning class gets a z-delta
-        deltas[maxIdx] = updateMagnitudes[maxIdx].toInt256();
+        // only the winning class is incremented
+        oldZSpaceIndices[maxIdx] += updateMagnitudes[maxIdx].toInt256();
+        return oldZSpaceIndices;
     }
 }
