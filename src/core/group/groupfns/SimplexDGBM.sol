@@ -49,7 +49,15 @@ contract SimplexDGBM is IGroupFn {
             if (classProbs[i] == 0 || classProbs[i] >= WAD) revert InvalidClassProb();
             sum += classProbs[i];
         }
+
         if (sum != WAD) revert InvalidClassProbsSum();
+
+        if (HAS_IRRELEVANT_CLASS) {
+            sum -= classProbs[0];
+            for (uint256 i = 1; i < NUM_CLASSES; i++) {
+                classProbs[i] = classProbs[i].divWad(sum);
+            }
+        }
 
         uint256 scaledSigmaBase = sigmaBase.mulWad(scaleFactor);
         updateMagnitudes = new uint256[](NUM_CLASSES);
