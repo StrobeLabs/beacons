@@ -13,9 +13,6 @@ import {TwAvg} from "../../libraries/TwAvg.sol";
 contract MemberBeacon is IMemberBeacon {
     using TwAvg for TwAvg.State;
 
-    /// @notice Thrown when the caller of update() is not the group manager.
-    error UnauthorizedUpdate();
-
     IGroupManager private immutable GROUP_MANAGER;
 
     uint256 private _index;
