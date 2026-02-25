@@ -9,7 +9,7 @@ import {IGroupManager} from "../src/interfaces/IGroupManager.sol";
 import {IGroupTransform} from "../src/interfaces/IGroupTransform.sol";
 import {IMemberBeacon} from "../src/interfaces/IMemberBeacon.sol";
 import {IVerifier} from "../src/interfaces/IVerifier.sol";
-import {WAD, Q96} from "../src/libraries/Constants.sol";
+import {Q96, WAD} from "../src/libraries/Constants.sol";
 import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
 import {Script} from "forge-std/Script.sol";
 import {Test} from "forge-std/Test.sol";
