@@ -3,13 +3,13 @@ pragma solidity 0.8.30;
 
 import {IGroupTransform} from "../../../interfaces/IGroupTransform.sol";
 import {EXP_OVERFLOW, EXP_UNDERFLOW, WAD} from "../../../libraries/Constants.sol";
-import {Base} from "./base/Base.sol";
+import {BaseGroupTransform} from "./base/BaseGroupTransform.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title Softmax
 /// @notice A group transform that applies a softmax function to convert a set of z-space indices beacon indices.
-contract Softmax is Base {
+contract Softmax is BaseGroupTransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
@@ -20,7 +20,7 @@ contract Softmax is Base {
     int256 public immutable STEEPNESS;
 
     /// @dev steepness is scaled by WAD.
-    constructor(uint256 steepness, uint256 indexScale) Base(indexScale) {
+    constructor(uint256 steepness, uint256 indexScale) BaseGroupTransform(indexScale) {
         if (steepness == 0) revert InvalidSteepness();
         STEEPNESS = steepness.toInt256();
     }
@@ -32,7 +32,7 @@ contract Softmax is Base {
         uint256[] memory indices = new uint256[](n);
 
         if (n == 1) {
-            indices[0] = WAD;
+            indices[0] = INDEX_SCALE;
             return indices;
         }
 

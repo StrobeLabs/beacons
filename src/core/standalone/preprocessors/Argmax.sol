@@ -3,13 +3,13 @@ pragma solidity 0.8.30;
 
 import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
 import {WAD} from "../../../libraries/Constants.sol";
-import {Base} from "./base/Base.sol";
+import {BasePreprocessor} from "./base/BasePreprocessor.sol";
 
 /// @title Argmax
 /// @notice A preprocessor that returns the index of the largest element in the measurement array scaled by WAD.
 /// @dev The measurement array should be at least 2 elements long. If the element in 0th index is the largest, reverts.
-contract Argmax is Base {
-    constructor(uint256 measurementScale) Base(measurementScale, 0) {}
+contract Argmax is BasePreprocessor {
+    constructor(uint256 measurementScale) BasePreprocessor(measurementScale, 0) {}
 
     /// @inheritdoc IPreprocessor
     function calcPrediction(uint256[] memory measurement) external pure returns (uint256) {
