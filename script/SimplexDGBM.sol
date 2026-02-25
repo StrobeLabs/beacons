@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma solidity 0.8.30;
+
+import {GroupManager} from "../src/core/group/GroupManager.sol";
+import {SimplexDGBM} from "../src/core/group/groupfns/SimplexDGBM.sol";
+import {Softmax} from "../src/core/group/transforms/Softmax.sol";
+import {IGroupFn} from "../src/interfaces/IGroupFn.sol";
+import {IGroupManager} from "../src/interfaces/IGroupManager.sol";
+import {IGroupTransform} from "../src/interfaces/IGroupTransform.sol";
+import {IMemberBeacon} from "../src/interfaces/IMemberBeacon.sol";
+import {IVerifier} from "../src/interfaces/IVerifier.sol";
+import {WAD, Q96} from "../src/libraries/Constants.sol";
+import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
+import {Script} from "forge-std/Script.sol";
+import {Test} from "forge-std/Test.sol";
+import {console} from "forge-std/console.sol";
+import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
+
+contract SimplexDGBMScript is Script, Test {
+    using FixedPointMathLib for *;
+
+    uint256 public constant NUM_CLASSES = 5;
+    uint256 public constant INDEX_SCALE = Q96;
+
+    uint256 public constant SIGMA_BASE = 0.01e18;
+    uint256 public constant SCALE_FACTOR = 1e18;
+    uint256 public constant STEEPNESS = 1e18;
+    bool public constant HAS_IRRELEVANT_CLASS = false;
+
+    uint256 public constant UPDATE_COUNT = 1000;
+
+    address public signer;
+    uint256 public signerPk;
+
+    function run() public {
+        (signer, signerPk) = makeAddrAndKey("signer");
+
+        // Equal class probabilities
+        uint256[] memory classProbs = new uint256[](NUM_CLASSES);
+        for (uint256 i = 0; i < NUM_CLASSES; i++) {
+            classProbs[i] = WAD / NUM_CLASSES;
+        }
+        // Adjust last to ensure sum == WAD
+        classProbs[NUM_CLASSES - 1] = WAD - (WAD / NUM_CLASSES) * (NUM_CLASSES - 1);
+
+        IVerifier verifier = new ECDSAVerifier(signer);
+        IGroupFn groupFn = new SimplexDGBM(classProbs, SIGMA_BASE, SCALE_FACTOR, HAS_IRRELEVANT_CLASS);
+        IGroupTransform groupTransform = new Softmax(STEEPNESS, INDEX_SCALE);
+
+        uint256[] memory initialIndices = new uint256[](NUM_CLASSES);
+        for (uint256 i = 0; i < NUM_CLASSES; i++) {
+            initialIndices[i] = INDEX_SCALE / NUM_CLASSES;
+        }
+
+        IGroupManager manager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
+        IMemberBeacon[] memory beacons = manager.memberBeacons();
+
+        for (uint256 i = 0; i < UPDATE_COUNT; i++) {
+            // Generate random prediction that sums to WAD
+            uint256[] memory prediction = _randomPrediction();
+
+            bytes32 digest = ECDSAVerifier(address(verifier)).digest(prediction, i);
+            (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
+            bytes memory signature = abi.encodePacked(r, s, v);
+            bytes memory encodedInputs = abi.encode(prediction, i);
+
+            manager.update(signature, encodedInputs);
+
+            // Print all indices
+            console.log("Update %d:", i);
+            for (uint256 j = 0; j < NUM_CLASSES; j++) {
+                console.log("  index[%d]: %18e", j, beacons[j].index().divWad(INDEX_SCALE));
+            }
+        }
+    }
+
+    function _randomPrediction() internal returns (uint256[] memory prediction) {
+        prediction = new uint256[](NUM_CLASSES);
+        uint256 sum;
+
+        // Generate independent random values
+        for (uint256 i = 0; i < NUM_CLASSES; i++) {
+            prediction[i] = vm.randomUint(1, WAD);
+            sum += prediction[i];
+        }
+
+        // Normalize to sum to WAD
+        uint256 normalizedSum;
+        for (uint256 i = 0; i < NUM_CLASSES - 1; i++) {
+            prediction[i] = prediction[i].mulDiv(WAD, sum);
+            normalizedSum += prediction[i];
+        }
+        prediction[NUM_CLASSES - 1] = WAD - normalizedSum;
+    }
+}
