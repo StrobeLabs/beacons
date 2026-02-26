@@ -8,6 +8,9 @@ import {IUpdatable} from "./IUpdatable.sol";
 /// @title IMemberBeacon
 /// @notice Interface for beacons that are members of a group.
 interface IMemberBeacon is IBeacon, IUpdatable {
+    /// @notice Thrown when the caller of update() is not the group manager.
+    error UnauthorizedUpdate();
+
     /// @notice Returns the beacon's group manager.
     /// @return groupManager The group manager.
     function groupManager() external view returns (IGroupManager);

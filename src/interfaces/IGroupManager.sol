@@ -9,8 +9,8 @@ import {IProofUpdatable} from "./IProofUpdatable.sol";
 /// @title IGroupManager
 /// @notice Interface for group managers that coordinate updates of member beacons.
 interface IGroupManager is IProofUpdatable {
-    /// @notice Thrown when the z-space index deltas length does not match the beacon count.
-    error InvalidZDeltasLength();
+    /// @notice Thrown when the z-space indices length does not match the beacon count.
+    error InvalidZSpaceIndicesLength();
 
     /// @notice Thrown when the indices length does not match the beacon count.
     error InvalidIndicesLength();
