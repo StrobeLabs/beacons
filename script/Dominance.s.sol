@@ -67,7 +67,9 @@ contract RelativeDominanceScript is Script, Test {
             // Print all indices
             console.log("Update %d:", i);
             for (uint256 j = 0; j < NUM_BEACONS; j++) {
-                console.log("index[%d]: %18e prediction: %18e", j, beacons[j].index().divWad(INDEX_SCALE), prediction[j + 1]);
+                console.log(
+                    "index[%d]: %18e prediction: %18e", j, beacons[j].index().divWad(INDEX_SCALE), prediction[j + 1]
+                );
             }
         }
     }
