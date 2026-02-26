@@ -6,11 +6,11 @@ import {WAD} from "../../../libraries/Constants.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
-/// @title SimplexDGBM
+/// @title DiscreteAllocation
 /// @notice A group function that calculates a set of z-space index updates for a discrete constant-sum index family.
 /// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. If the
 ///      irrelevant class is enabled, it is treated as the 0th index. Reverts if the irrelevant class is highest.
-contract SimplexDGBM is IGroupFn {
+contract DiscreteAllocation is IGroupFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
@@ -29,41 +29,37 @@ contract SimplexDGBM is IGroupFn {
 
     /// @notice The number of indices in the family.
     uint256 public immutable NUM_CLASSES;
-    /// @notice Whether the family has an irrelevant class.
-    bool public immutable HAS_IRRELEVANT_CLASS;
+    /// @notice The number of relevant classes in the family.
+    uint256 public immutable NUM_RELEVANT_CLASSES;
 
     /// @notice Pre-computed update magnitudes for each class.
-    uint256[] public updateMagnitudes;
+    uint256[] public updateMagnitudes = new uint256[](NUM_RELEVANT_CLASSES);
 
     /// @dev All parameters are scaled by WAD.
-    constructor(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor, bool hasIrrelevantClass) {
+    constructor(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor) {
         NUM_CLASSES = classProbs.length;
-        HAS_IRRELEVANT_CLASS = hasIrrelevantClass;
+        NUM_RELEVANT_CLASSES = NUM_CLASSES - 1;
 
         if (NUM_CLASSES < 2) revert InvalidNumClasses();
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scaleFactor == 0) revert InvalidScaleFactor();
 
-        uint256 sum;
+        uint256 probSum;
         for (uint256 i; i < NUM_CLASSES; ++i) {
             if (classProbs[i] == 0 || classProbs[i] >= WAD) revert InvalidClassProb();
-            sum += classProbs[i];
+            probSum += classProbs[i];
         }
 
-        if (sum != WAD) revert InvalidClassProbsSum();
+        if (probSum != WAD) revert InvalidClassProbsSum();
+        // after checks on probs, remove the irrelevant class prob to get sum used for normalization
+        probSum -= classProbs[0];
 
-        if (HAS_IRRELEVANT_CLASS) {
-            sum -= classProbs[0];
-            for (uint256 i = 1; i < NUM_CLASSES; i++) {
-                classProbs[i] = classProbs[i].divWad(sum);
-            }
-        }
-
+        // scaledSigmaBase = sigmaBase * scaleFactor
         uint256 scaledSigmaBase = sigmaBase.mulWad(scaleFactor);
-        updateMagnitudes = new uint256[](NUM_CLASSES);
-        for (uint256 i; i < NUM_CLASSES; i++) {
-            // updateMagnitudes[i] = scaledSigmaBase / classProb[i]
-            updateMagnitudes[i] = scaledSigmaBase.divWad(classProbs[i]);
+
+        for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
+            // updateMag = scaledSigmaBase / classProb / probSum
+            updateMagnitudes[i] = scaledSigmaBase.divWad(classProbs[i + 1]).divWad(probSum);
         }
     }
 
@@ -75,7 +71,6 @@ contract SimplexDGBM is IGroupFn {
     {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
 
-        // find largest prediction (argmax)
         (uint256 maxVal, uint256 maxIdx) = (prediction[0], 0);
         for (uint256 i = 1; i < NUM_CLASSES; ++i) {
             if (prediction[i] > maxVal) {
@@ -84,10 +79,11 @@ contract SimplexDGBM is IGroupFn {
             }
         }
 
-        if (HAS_IRRELEVANT_CLASS && maxIdx == 0) revert IrrelevantPrediction();
+        if (maxIdx == 0) revert IrrelevantPrediction();
 
         // only the winning class is incremented
-        oldZSpaceIndices[maxIdx] += updateMagnitudes[maxIdx].toInt256();
+        // subtract 1 because the irrelevant class is not included in z-space indices
+        oldZSpaceIndices[maxIdx - 1] += updateMagnitudes[maxIdx - 1].toInt256();
         return oldZSpaceIndices;
     }
 }
