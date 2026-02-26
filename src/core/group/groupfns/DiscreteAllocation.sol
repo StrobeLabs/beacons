@@ -8,8 +8,8 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title DiscreteAllocation
 /// @notice A group function that calculates a set of z-space index updates for a discrete constant-sum index family.
-/// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. If the
-///      irrelevant class is enabled, it is treated as the 0th index. Reverts if the irrelevant class is highest.
+/// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. The irrelevant
+///      class is treated as the 0th index. Reverts if the irrelevant class is highest.
 contract DiscreteAllocation is IGroupFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -33,7 +33,7 @@ contract DiscreteAllocation is IGroupFn {
     uint256 public immutable NUM_RELEVANT_CLASSES;
 
     /// @notice Pre-computed update magnitudes for each class.
-    uint256[] public updateMagnitudes = new uint256[](NUM_RELEVANT_CLASSES);
+    uint256[] public updateMagnitudes;
 
     /// @dev All parameters are scaled by WAD.
     constructor(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor) {
@@ -57,6 +57,7 @@ contract DiscreteAllocation is IGroupFn {
         // scaledSigmaBase = sigmaBase * scaleFactor
         uint256 scaledSigmaBase = sigmaBase.mulWad(scaleFactor);
 
+        updateMagnitudes = new uint256[](NUM_RELEVANT_CLASSES);
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
             // updateMag = scaledSigmaBase / classProb / probSum
             updateMagnitudes[i] = scaledSigmaBase.divWad(classProbs[i + 1]).divWad(probSum);
