@@ -2,8 +2,8 @@
 pragma solidity 0.8.30;
 
 import {GroupManager} from "../src/core/group/GroupManager.sol";
-import {GMDominance} from "../src/core/group/groupfns/GMDominance.sol";
-import {GMNormalize} from "../src/core/group/transforms/GMNormalize.sol";
+import {ContinuousAllocation} from "../src/core/group/groupfns/ContinuousAllocation.sol";
+import {Softmax} from "../src/core/group/transforms/Softmax.sol";
 import {IGroupFn} from "../src/interfaces/IGroupFn.sol";
 import {IGroupManager} from "../src/interfaces/IGroupManager.sol";
 import {IGroupTransform} from "../src/interfaces/IGroupTransform.sol";
@@ -16,16 +16,16 @@ import {Test} from "forge-std/Test.sol";
 import {console} from "forge-std/console.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
-contract GMDominanceScript is Script, Test {
+contract ContinuousAllocationScript is Script, Test {
     using FixedPointMathLib for *;
 
-    uint256 public constant NUM_CLASSES = 5;
+    uint256 public constant NUM_CLASSES = 6; // 1 irrelevant + 5 relevant
+    uint256 public constant NUM_BEACONS = NUM_CLASSES - 1; // relevant classes only
     uint256 public constant INDEX_SCALE = Q96;
 
-    uint256 public constant ALPHA = 0.1e18;
-    uint256 public constant DECAY_FAST = 0.9e18;
-    uint256 public constant DECAY_SLOW = 0.99e18;
-    bool public constant HAS_IRRELEVANT_CLASS = false;
+    uint256 public constant SIGMA_BASE = 0.01e18;
+    uint256 public constant SCALE_FACTOR = 1e18;
+    uint256 public constant STEEPNESS = 1e18;
 
     uint256 public constant UPDATE_COUNT = 1000;
 
@@ -35,20 +35,29 @@ contract GMDominanceScript is Script, Test {
     function run() public {
         (signer, signerPk) = makeAddrAndKey("signer");
 
-        IVerifier verifier = new ECDSAVerifier(signer);
-        IGroupFn groupFn = new GMDominance(NUM_CLASSES, ALPHA, DECAY_FAST, DECAY_SLOW, HAS_IRRELEVANT_CLASS);
-        IGroupTransform groupTransform = new GMNormalize(INDEX_SCALE);
-
-        uint256[] memory initialIndices = new uint256[](NUM_CLASSES);
+        // Class probabilities including irrelevant class at index 0
+        uint256[] memory classProbs = new uint256[](NUM_CLASSES);
         for (uint256 i = 0; i < NUM_CLASSES; i++) {
-            initialIndices[i] = INDEX_SCALE;
+            classProbs[i] = WAD / NUM_CLASSES;
+        }
+        // Adjust last to ensure sum == WAD
+        classProbs[NUM_CLASSES - 1] = WAD - (WAD / NUM_CLASSES) * (NUM_CLASSES - 1);
+
+        IVerifier verifier = new ECDSAVerifier(signer);
+        IGroupFn groupFn = new ContinuousAllocation(classProbs, SIGMA_BASE, SCALE_FACTOR);
+        IGroupTransform groupTransform = new Softmax(STEEPNESS, INDEX_SCALE);
+
+        // Initial indices for relevant classes only
+        uint256[] memory initialIndices = new uint256[](NUM_BEACONS);
+        for (uint256 i = 0; i < NUM_BEACONS; i++) {
+            initialIndices[i] = INDEX_SCALE / NUM_BEACONS;
         }
 
         IGroupManager manager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
         IMemberBeacon[] memory beacons = manager.memberBeacons();
 
         for (uint256 i = 0; i < UPDATE_COUNT; i++) {
-            // Generate random prediction that sums to WAD
+            // Generate random prediction that sums to WAD (includes irrelevant class)
             uint256[] memory prediction = _randomPrediction();
 
             bytes32 digest = ECDSAVerifier(address(verifier)).digest(prediction, i);
@@ -60,8 +69,8 @@ contract GMDominanceScript is Script, Test {
 
             // Print all indices
             console.log("Update %d:", i);
-            for (uint256 j = 0; j < NUM_CLASSES; j++) {
-                console.log("  index[%d]: %18e", j, beacons[j].index().divWad(INDEX_SCALE));
+            for (uint256 j = 0; j < NUM_BEACONS; j++) {
+                console.log("index[%d]: %18e prediction: %18e", j, beacons[j].index().divWad(INDEX_SCALE), prediction[j + 1]);
             }
         }
     }
