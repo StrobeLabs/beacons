@@ -36,12 +36,7 @@ contract Dominance is IGroupFn {
     uint256[] public ema;
 
     /// @dev alpha, decay, initialEMA are scaled by WAD.
-    constructor(
-        uint256 numClasses,
-        uint256 alpha,
-        uint256 decay,
-        uint256[] memory initialEma
-    ) {
+    constructor(uint256 numClasses, uint256 alpha, uint256 decay, uint256[] memory initialEma) {
         if (numClasses < 2) revert InvalidNumClasses();
         if (alpha == 0) revert InvalidAlpha();
         if (decay > WAD) revert InvalidDecay();
