@@ -7,7 +7,7 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title DiscreteAllocation
-/// @notice A group function that calculates a set of z-space index updates for a discrete constant-sum index family.
+/// @notice A group function that calculates z-space indices by only incrementing the index of the winning class.
 /// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. The irrelevant
 ///      class is treated as the 0th index. Reverts if the irrelevant class is highest.
 contract DiscreteAllocation is IGroupFn {

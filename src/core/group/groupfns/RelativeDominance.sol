@@ -7,10 +7,9 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title RelativeDominance
-/// @notice A group function that calculates z-space index updates using geometric mean dominance with dual EMAs.
-/// @dev Uses fast EMA for recent attention and slow EMA for adaptive baseline. Dominance measures deviation
-///      from baseline with the property that ∏ dominance_i = 1 (constant geometric mean). The irrelevant class is
-///      treated as the 0th index.
+/// @notice A group function that calculates z-space indices using geometric mean dominance with dual EMAs.
+/// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. The irrelevant
+///      class is treated as the 0th index.
 contract RelativeDominance is IGroupFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -46,7 +45,7 @@ contract RelativeDominance is IGroupFn {
     /// @notice Slow EMA state for each relevant class. Scaled by WAD.
     uint256[] public mSlow;
 
-    /// @dev alpha, decayFast, decaySlow are scaled by WAD.
+    /// @dev alpha, decayFast, decaySlow, initialMFast, initialMSlow are scaled by WAD.
     constructor(
         uint256 numClasses,
         uint256 alpha,
@@ -75,12 +74,11 @@ contract RelativeDominance is IGroupFn {
     }
 
     /// @inheritdoc IGroupFn
-    function zSpaceIndices(int256[] memory, uint256[] memory prediction)
+    function zSpaceIndices(int256[] memory oldZSpaceIndices, uint256[] memory prediction)
         external
-        returns (int256[] memory newZSpaceIndices)
+        returns (int256[] memory)
     {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
-        newZSpaceIndices = new int256[](NUM_RELEVANT_CLASSES);
 
         // weight = 1 - irrelevant probability
         uint256 weight = WAD - prediction[0];
@@ -98,14 +96,15 @@ contract RelativeDominance is IGroupFn {
             mSlow[i] = newMSlow;
 
             // intermediate z-space index = (newMFast + ALPHA) / (newMSlow + ALPHA)
-            newZSpaceIndices[i] = (newMFast + ALPHA).divWad(newMSlow + ALPHA).toInt256();
+            oldZSpaceIndices[i] = (newMFast + ALPHA).divWad(newMSlow + ALPHA).toInt256();
 
             slowSum += newMSlow + ALPHA;
         }
 
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
             // z-space index = ln[(newMFast + ALPHA) * slowSum / (newMSlow + ALPHA)]
-            newZSpaceIndices[i] = newZSpaceIndices[i].sMulWad(slowSum.toInt256()).lnWad();
+            oldZSpaceIndices[i] = oldZSpaceIndices[i].sMulWad(slowSum.toInt256()).lnWad();
         }
+        return oldZSpaceIndices;
     }
 }
