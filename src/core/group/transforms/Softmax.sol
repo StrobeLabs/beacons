@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma solidity 0.8.30;
+
+import {IGroupTransform} from "../../../interfaces/IGroupTransform.sol";
+import {EXP_OVERFLOW, EXP_UNDERFLOW, WAD} from "../../../libraries/Constants.sol";
+import {BaseGroupTransform} from "./base/BaseGroupTransform.sol";
+import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+
+/// @title Softmax
+/// @notice A group transform that applies a softmax function to convert a set of z-space indices beacon indices.
+contract Softmax is BaseGroupTransform {
+    using FixedPointMathLib for *;
+    using SafeCastLib for *;
+
+    /// @notice Thrown when steepness == 0.
+    error InvalidSteepness();
+
+    /// @notice The steepness parameter for the softmax function. Scaled by WAD.
+    int256 public immutable STEEPNESS;
+
+    /// @dev steepness is scaled by WAD.
+    constructor(uint256 steepness, uint256 indexScale) BaseGroupTransform(indexScale) {
+        if (steepness == 0) revert InvalidSteepness();
+        STEEPNESS = steepness.toInt256();
+    }
+
+    /// @inheritdoc IGroupTransform
+    function toIndices(int256[] memory zSpaceIndices) external view returns (uint256[] memory) {
+        uint256 n = zSpaceIndices.length;
+        if (n == 0) revert EmptyZSpaceArray();
+        uint256[] memory indices = new uint256[](n);
+
+        if (n == 1) {
+            indices[0] = INDEX_SCALE;
+            return indices;
+        }
+
+        int256 maxZ = zSpaceIndices[0];
+        for (uint256 i = 1; i < n; i++) {
+            int256 z = zSpaceIndices[i];
+            if (z > maxZ) maxZ = z;
+        }
+
+        // Compute exp of shifted values (all values <= 0 after shift)
+        uint256 expSum;
+        for (uint256 i = 0; i < n; i++) {
+            // shifted = (z - maxZ) * steepness
+            int256 shifted = (zSpaceIndices[i] - maxZ).sMulWad(STEEPNESS);
+            shifted = shifted.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
+            // add e^shifted to expSum
+            expSum += indices[i] = shifted.expWad().toUint256();
+        }
+
+        for (uint256 i = 0; i < n; i++) {
+            // index = e^shifted / expSum
+            indices[i] = indices[i].divWad(expSum).mulDiv(INDEX_SCALE, WAD);
+        }
+
+        return indices;
+    }
+}

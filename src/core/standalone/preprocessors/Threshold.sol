@@ -3,19 +3,19 @@ pragma solidity 0.8.30;
 
 import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
 import {WAD} from "../../../libraries/Constants.sol";
-import {Base} from "./base/Base.sol";
+import {BasePreprocessor} from "./base/BasePreprocessor.sol";
 
 /// @title Threshold
 /// @notice A preprocessor that transforms a fixed-point measurement into a binary prediction.
 /// @dev The measurement array should be of length 1 where:
 ///      measurement[0] = P(positive class)
-contract Threshold is Base {
+contract Threshold is BasePreprocessor {
     /// @notice The threshold that determines if a measurement corresponds to a positive or negative prediction.
     /// @dev Should be scaled by `MEASUREMENT_SCALE`.
     uint256 public immutable THRESHOLD;
 
     /// @param threshold Should be scaled by `measurementScale`.
-    constructor(uint256 measurementScale, uint256 threshold) Base(measurementScale, 1) {
+    constructor(uint256 measurementScale, uint256 threshold) BasePreprocessor(measurementScale, 1) {
         THRESHOLD = threshold;
     }
 

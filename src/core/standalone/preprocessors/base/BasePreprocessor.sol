@@ -4,9 +4,9 @@ pragma solidity 0.8.30;
 import {IPreprocessor} from "../../../../interfaces/IPreprocessor.sol";
 import {WAD} from "../../../../libraries/Constants.sol";
 
-/// @title Base
+/// @title BasePreprocessor
 /// @notice A base preprocessor that contains common information for preprocessors.
-abstract contract Base is IPreprocessor {
+abstract contract BasePreprocessor is IPreprocessor {
     uint256 internal constant MAX_MEASUREMENT_SCALE = type(uint256).max / WAD;
     uint256 internal constant MAX_MEASUREMENT = type(uint256).max / WAD;
     uint256 internal immutable MEASUREMENT_SCALE;

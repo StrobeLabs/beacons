@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
-import {Base} from "./base/Base.sol";
+import {BasePreprocessor} from "./base/BasePreprocessor.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 /// @title TernaryToBinary
@@ -12,7 +12,7 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 ///      measurement[0] = P(irrelevant class) [0-1 scaled by `MEASUREMENT_SCALE`]
 ///      measurement[1] = P(positive class) [0-1 scaled by `MEASUREMENT_SCALE`]
 ///      measurement[2] = P(negative class) [0-1 scaled by `MEASUREMENT_SCALE`]
-contract TernaryToBinary is Base {
+contract TernaryToBinary is BasePreprocessor {
     using FixedPointMathLib for uint256;
 
     /// @notice Thrown when threshold > measurementScale.
@@ -25,7 +25,7 @@ contract TernaryToBinary is Base {
     /// @dev Should be scaled by `MEASUREMENT_SCALE`.
     uint256 public immutable THRESHOLD;
 
-    constructor(uint256 measurementScale, uint256 threshold) Base(measurementScale, 3) {
+    constructor(uint256 measurementScale, uint256 threshold) BasePreprocessor(measurementScale, 3) {
         if (threshold > measurementScale) revert InvalidThreshold();
         THRESHOLD = threshold;
     }
