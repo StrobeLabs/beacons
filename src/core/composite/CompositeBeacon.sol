@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma solidity 0.8.30;
+
+import {IBeacon} from "../../interfaces/IBeacon.sol";
+import {IComposer} from "../../interfaces/IComposer.sol";
+import {ICompositeBeacon} from "../../interfaces/ICompositeBeacon.sol";
+import {ITwAvg} from "../../interfaces/ITwAvg.sol";
+import {TwAvg} from "../../libraries/TwAvg.sol";
+
+/// @title CompositeBeacon
+/// @notice A composite beacon whose index is a computation on multiple reference beacon indices.
+contract CompositeBeacon is ICompositeBeacon {
+    using TwAvg for TwAvg.State;
+
+    IComposer private immutable COMPOSER;
+    uint256 private immutable REFERENCE_BEACON_COUNT;
+
+    IBeacon[] private _referenceBeacons;
+    TwAvg.State private _twAvgState;
+
+    constructor(IBeacon[] memory referenceBeacons_, IComposer composer_) {
+        _referenceBeacons = referenceBeacons_;
+        REFERENCE_BEACON_COUNT = referenceBeacons_.length;
+        COMPOSER = composer_;
+
+        // perform an index read to ensure no circular dependencies
+        index();
+
+        _twAvgState.initialize(uint32(block.timestamp));
+    }
+
+    /// @inheritdoc ICompositeBeacon
+    function referenceBeacons() external view returns (IBeacon[] memory) {
+        return _referenceBeacons;
+    }
+
+    /// @inheritdoc ICompositeBeacon
+    function composer() external view returns (IComposer) {
+        return COMPOSER;
+    }
+
+    /// @inheritdoc IBeacon
+    function index() public view returns (uint256) {
+        uint256[] memory indices = new uint256[](REFERENCE_BEACON_COUNT);
+        for (uint256 i = 0; i < REFERENCE_BEACON_COUNT; i++) {
+            indices[i] = _referenceBeacons[i].index();
+        }
+        return COMPOSER.compose(indices);
+    }
+
+    /// @inheritdoc ITwAvg
+    function twAvg(uint32 secondsAgo) external view returns (uint256) {
+        return _twAvgState.timeWeightedAvg(secondsAgo, uint32(block.timestamp), index());
+    }
+
+    /// @inheritdoc ICompositeBeacon
+    function update() external {
+        _twAvgState.write(uint32(block.timestamp), index());
+    }
+
+    /// @inheritdoc ITwAvg
+    function increaseCardinalityCap(uint16 newCap) external {
+        _twAvgState.increaseCardinalityCap(newCap);
+    }
+}
