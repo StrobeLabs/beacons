@@ -56,8 +56,8 @@ contract CompositeBeacon is ICompositeBeacon {
     /// @inheritdoc ICompositeBeacon
     function update() external {
         uint256 _index = index();
-        emit IndexUpdated(_index);
         _twAvgState.write(uint32(block.timestamp), _index);
+        emit IndexUpdated(_index);
     }
 
     /// @inheritdoc ITwAvg

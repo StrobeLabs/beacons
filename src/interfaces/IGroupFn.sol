@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 /// @title IGroupFn
-/// @notice Interface for group functions that calculate the index of a group.
+/// @notice Interface for group functions that calculate z-space indices from a group prediction.
 interface IGroupFn {
     /// @notice Thrown when the prediction length does not match the expected length.
     error InvalidPredictionLength();
@@ -10,8 +10,11 @@ interface IGroupFn {
     /// @notice Thrown when an unexpected prediction is received.
     error InvalidPrediction();
 
-    /// @notice Calculates a set of z-space index deltas from a group prediction.
+    /// @notice Calculates a set of z-space indices from a group prediction.
+    /// @param zSpaceIndices The current z-space indices. Each element is scaled by WAD.
     /// @param prediction The prediction for the group. Each element is scaled by WAD.
-    /// @return zDeltas The z-space index deltas. Each element is scaled by WAD.
-    function zDeltas(uint256[] memory prediction) external returns (int256[] memory);
+    /// @return newZSpaceIndices The updated z-space indices. Each element is scaled by WAD.
+    function zSpaceIndices(int256[] memory zSpaceIndices, uint256[] memory prediction)
+        external
+        returns (int256[] memory);
 }
