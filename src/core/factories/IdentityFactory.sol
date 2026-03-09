@@ -11,10 +11,7 @@ contract IdentityFactory {
     /// @param signer The address of the ECDSA signer.
     /// @param initialIndex The initial index for the IdentityBeacon.
     /// @return beacon The newly created IdentityBeacon instance.
-    function createBeacon(
-        address signer,
-        uint256 initialIndex
-    ) external returns (IdentityBeacon) {
+    function createBeacon(address signer, uint256 initialIndex) external returns (IdentityBeacon) {
         ECDSAVerifier verifier = new ECDSAVerifier(signer);
         return new IdentityBeacon(verifier, initialIndex);
     }

@@ -2,10 +2,10 @@
 pragma solidity 0.8.30;
 
 import {ECDSAVerifier} from "../../verifiers/ECDSA/ECDSAVerifier.sol";
-import {Identity} from "../standalone/preprocessors/Identity.sol";
-import {CGBM} from "../standalone/basefns/CGBM.sol";
-import {Bounded} from "../standalone/transforms/Bounded.sol";
 import {StandaloneBeacon} from "../standalone/StandaloneBeacon.sol";
+import {CGBM} from "../standalone/basefns/CGBM.sol";
+import {Identity} from "../standalone/preprocessors/Identity.sol";
+import {Bounded} from "../standalone/transforms/Bounded.sol";
 
 /// @title LBCGBMFactory
 /// @notice A factory for creating StandaloneBeacon instances pre-configured with
