@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {IBeacon} from "../../interfaces/IBeacon.sol";
+import {WeightedSum} from "../composite/composers/WeightedSum.sol";
+import {CompositeBeacon} from "../composite/CompositeBeacon.sol";
+
+/// @title WeightedSumCompositeFactory
+/// @notice A factory for creating CompositeBeacon instances with a WeightedSum composer.
+contract WeightedSumCompositeFactory {
+    /// @notice Creates a new CompositeBeacon with a WeightedSum composer.
+    /// @param referenceBeacons The reference beacons to compose.
+    /// @param weights The weights for the WeightedSum composer.
+    /// @return beacon The newly created CompositeBeacon instance.
+    function createBeacon(
+        IBeacon[] memory referenceBeacons,
+        uint256[] memory weights
+    ) external returns (CompositeBeacon) {
+        WeightedSum weightedSum = new WeightedSum(weights);
+        return new CompositeBeacon(referenceBeacons, weightedSum);
+    }
+}
