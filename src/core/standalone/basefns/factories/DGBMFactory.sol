@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {DGBM} from "../DGBM.sol";
+
+/// @title DGBMFactory
+/// @notice A factory for creating DGBM base function instances.
+contract DGBMFactory {
+    /// @notice Creates a new DGBM base function.
+    /// @param sigmaBase The base sigma value.
+    /// @param scalingFactor The scaling factor.
+    /// @param decay The decay parameter.
+    /// @param initialPositiveRate The initial positive rate.
+    /// @return baseFn The newly created DGBM instance.
+    function createBaseFn(uint256 sigmaBase, uint256 scalingFactor, uint256 decay, uint256 initialPositiveRate)
+        external
+        returns (DGBM)
+    {
+        return new DGBM(sigmaBase, scalingFactor, decay, initialPositiveRate);
+    }
+}

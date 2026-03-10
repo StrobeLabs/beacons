@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {IBeacon} from "../../interfaces/IBeacon.sol";
+import {IComposer} from "../../interfaces/IComposer.sol";
+import {CompositeBeacon} from "./CompositeBeacon.sol";
+
+/// @title CompositeBeaconFactory
+/// @notice A factory for creating CompositeBeacon instances with generic components.
+contract CompositeBeaconFactory {
+    /// @notice Creates a new CompositeBeacon.
+    /// @param referenceBeacons The reference beacons to compose.
+    /// @param composer The composer instance.
+    /// @return beacon The newly created CompositeBeacon instance.
+    function createBeacon(IBeacon[] memory referenceBeacons, IComposer composer) external returns (CompositeBeacon) {
+        return new CompositeBeacon(referenceBeacons, composer);
+    }
+}
