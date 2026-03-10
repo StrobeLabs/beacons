@@ -24,6 +24,8 @@ contract ContinuousAllocation is IGroupFn {
     error InvalidSigmaBase();
     /// @notice Thrown when scaleFactor == 0.
     error InvalidScaleFactor();
+    /// @notice Thrown when decay is zero or greater than WAD.
+    error InvalidDecay();
 
     /// @notice The number of indices in the family.
     uint256 public immutable NUM_CLASSES;
@@ -31,21 +33,26 @@ contract ContinuousAllocation is IGroupFn {
     uint256 public immutable NUM_RELEVANT_CLASSES;
     /// @notice The base volatility scaled by scaleFactor. Scaled by WAD.
     int256 public immutable SCALED_SIGMA_BASE;
+    /// @notice Decay factor. Scaled by WAD.
+    int256 public immutable DECAY;
 
     /// @notice Pre-computed normalized baseline probabilities for each class. Scaled by WAD.
     int256[] public normClassProbs;
 
     /// @dev All parameters are scaled by WAD.
-    constructor(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor) {
+    constructor(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor, uint256 decay) {
         NUM_CLASSES = classProbs.length;
         NUM_RELEVANT_CLASSES = NUM_CLASSES - 1;
 
         if (NUM_CLASSES < 2) revert InvalidNumClasses();
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scaleFactor == 0) revert InvalidScaleFactor();
+        if (decay == 0 || decay > WAD) revert InvalidDecay();
+
+        DECAY = decay.toInt256();
 
         uint256 probSum;
-        for (uint256 i; i < NUM_CLASSES; ++i) {
+        for (uint256 i; i < NUM_CLASSES; i++) {
             if (classProbs[i] == 0 || classProbs[i] >= WAD) revert InvalidClassProb();
             probSum += classProbs[i];
         }
@@ -78,9 +85,12 @@ contract ContinuousAllocation is IGroupFn {
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
             // normalized prediction = prediction / predSum
             uint256 normPred = prediction[i + 1].divWad(predSum);
-            // z-space index update = scaledSigmaBase * (normalized prediction - normalized baseline probability)
-            oldZSpaceIndices[i] += SCALED_SIGMA_BASE.sMulWad(normPred.toInt256() - normClassProbs[i]);
+            // delta = scaledSigmaBase * (normalized prediction - normalized baseline probability)
+            int256 delta = SCALED_SIGMA_BASE.sMulWad(normPred.toInt256() - normClassProbs[i]);
+            // z_new = decay * z_old + delta
+            oldZSpaceIndices[i] = DECAY.sMulWad(oldZSpaceIndices[i]) + delta;
         }
+
         return oldZSpaceIndices;
     }
 }

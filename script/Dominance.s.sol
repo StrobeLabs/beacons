@@ -50,7 +50,9 @@ contract RelativeDominanceScript is Script, Test {
             initialIndices[i] = INDEX_SCALE;
         }
 
-        IGroupManager manager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
+        int256[] memory initialZSpaceIndices = new int256[](NUM_BEACONS);
+        IGroupManager manager =
+            new GroupManager(initialIndices, initialZSpaceIndices, verifier, groupFn, groupTransform);
         IMemberBeacon[] memory beacons = manager.memberBeacons();
 
         for (uint256 i = 0; i < UPDATE_COUNT; i++) {
