@@ -10,6 +10,7 @@ default:
 # Deploy contract to a chain
 # Supported chains: base, base-sepolia, arbitrum, arbitrum-sepolia
 # Usage: just deploy <contract-name> <chain> [constructor-args...]
+# Special: just deploy factories <chain> — deploys all factory contracts via script
 deploy contract-name chain *args:
     #!/usr/bin/env bash
     set -e
@@ -22,12 +23,16 @@ deploy contract-name chain *args:
         exit 1
     fi
 
-    # Build command
-    cmd="forge create {{contract-name}} --rpc-url {{chain}} --account devKey --broadcast --verify -vv"
+    if [ "{{contract-name}}" = "factories" ]; then
+        forge script script/DeployFactories.s.sol --rpc-url {{chain}} --account devKey --broadcast --verify -vv
+    else
+        # Build command
+        cmd="forge create {{contract-name}} --rpc-url {{chain}} --account devKey --broadcast --verify -vv"
 
-    # Add constructor args if provided
-    if [ -n "{{args}}" ]; then
-        cmd="$cmd --constructor-args {{args}}"
+        # Add constructor args if provided
+        if [ -n "{{args}}" ]; then
+            cmd="$cmd --constructor-args {{args}}"
+        fi
+
+        eval $cmd
     fi
-
-    eval $cmd
