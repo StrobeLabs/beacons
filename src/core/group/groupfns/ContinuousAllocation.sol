@@ -38,8 +38,6 @@ contract ContinuousAllocation is IGroupFn {
 
     /// @notice Pre-computed normalized baseline probabilities for each class. Scaled by WAD.
     int256[] public normClassProbs;
-    /// @notice Internal z-space index state. Scaled by WAD.
-    int256[] public z;
 
     /// @dev All parameters are scaled by WAD.
     constructor(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor, uint256 decay) {
@@ -68,13 +66,11 @@ contract ContinuousAllocation is IGroupFn {
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
             normClassProbs[i] = classProbs[i + 1].divWad(probSum).toInt256();
         }
-
-        z = new int256[](NUM_RELEVANT_CLASSES);
     }
 
     /// @inheritdoc IGroupFn
     function zSpaceIndices(int256[] memory oldZSpaceIndices, uint256[] memory prediction)
-        external
+        external view
         returns (int256[] memory)
     {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
@@ -91,9 +87,9 @@ contract ContinuousAllocation is IGroupFn {
             // delta = scaledSigmaBase * (normalized prediction - normalized baseline probability)
             int256 delta = SCALED_SIGMA_BASE.sMulWad(normPred.toInt256() - normClassProbs[i]);
             // z_new = decay * z_old + delta
-            z[i] = DECAY.sMulWad(z[i]) + delta;
+            oldZSpaceIndices[i] = DECAY.sMulWad(oldZSpaceIndices[i]) + delta;
         }
 
-        return z;
+        return oldZSpaceIndices;
     }
 }

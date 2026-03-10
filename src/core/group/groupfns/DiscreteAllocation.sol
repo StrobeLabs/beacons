@@ -38,8 +38,6 @@ contract DiscreteAllocation is IGroupFn {
 
     /// @notice Pre-computed update magnitudes for each class.
     uint256[] public updateMagnitudes;
-    /// @notice Internal z-space index state. Scaled by WAD.
-    int256[] public z;
 
     /// @dev All parameters are scaled by WAD.
     constructor(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor, uint256 decay) {
@@ -71,8 +69,6 @@ contract DiscreteAllocation is IGroupFn {
             // updateMag = scaledSigmaBase / classProb / probSum
             updateMagnitudes[i] = scaledSigmaBase.divWad(classProbs[i + 1]).divWad(probSum);
         }
-
-        z = new int256[](NUM_RELEVANT_CLASSES);
     }
 
     /// @inheritdoc IGroupFn
@@ -94,7 +90,7 @@ contract DiscreteAllocation is IGroupFn {
         // decay all zs if DECAY < 1; otherwise skip to save gas
         if (DECAY != INT_WAD) {
             for (uint256 i; i < NUM_RELEVANT_CLASSES; ++i) {
-                z[i] = DECAY.sMulWad(z[i]);
+                oldZSpaceIndices[i] = DECAY.sMulWad(oldZSpaceIndices[i]);
             }
         }
 
@@ -104,9 +100,9 @@ contract DiscreteAllocation is IGroupFn {
         } else {
             // otherwise, update the z of the winner
             uint256 winner = maxIdx - 1;
-            z[winner] += updateMagnitudes[winner].toInt256();
+            oldZSpaceIndices[winner] += updateMagnitudes[winner].toInt256();
         }
 
-        return z;
+        return oldZSpaceIndices;
     }
 }

@@ -20,8 +20,12 @@ contract GroupManager is IGroupManager {
     uint256[] private _indices;
     int256[] private _zSpaceIndices;
 
+    /// @notice Thrown when the initial z-space indices length does not match the beacon count.
+    error InvalidInitialZSpaceIndicesLength();
+
     constructor(
         uint256[] memory _initialIndices,
+        int256[] memory _initialZSpaceIndices,
         IVerifier _verifier,
         IGroupFn _groupFn,
         IGroupTransform _groupTransform
@@ -31,6 +35,7 @@ contract GroupManager is IGroupManager {
         GROUP_TRANSFORM = _groupTransform;
 
         BEACON_COUNT = _initialIndices.length;
+        if (_initialZSpaceIndices.length != BEACON_COUNT) revert InvalidInitialZSpaceIndicesLength();
 
         _memberBeacons = new IMemberBeacon[](BEACON_COUNT);
         for (uint256 i = 0; i < BEACON_COUNT; i++) {
@@ -38,7 +43,7 @@ contract GroupManager is IGroupManager {
         }
 
         _indices = new uint256[](BEACON_COUNT);
-        _zSpaceIndices = new int256[](BEACON_COUNT);
+        _zSpaceIndices = _initialZSpaceIndices;
     }
 
     function verifier() external view returns (IVerifier) {

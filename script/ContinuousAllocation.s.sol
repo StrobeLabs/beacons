@@ -29,7 +29,7 @@ contract ContinuousAllocationScript is Script, Test {
 
     uint256 public constant DECAY = 1e18;
 
-    uint256 public constant UPDATE_COUNT = 1000;
+    uint256 public constant UPDATE_COUNT = 100;
 
     address public signer;
     uint256 public signerPk;
@@ -55,7 +55,8 @@ contract ContinuousAllocationScript is Script, Test {
             initialIndices[i] = INDEX_SCALE / NUM_BEACONS;
         }
 
-        IGroupManager manager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
+        int256[] memory initialZSpaceIndices = new int256[](NUM_BEACONS);
+        IGroupManager manager = new GroupManager(initialIndices, initialZSpaceIndices, verifier, groupFn, groupTransform);
         IMemberBeacon[] memory beacons = manager.memberBeacons();
 
         for (uint256 i = 0; i < UPDATE_COUNT; i++) {
@@ -79,7 +80,7 @@ contract ContinuousAllocationScript is Script, Test {
         }
     }
 
-    function _randomPrediction() internal returns (uint256[] memory prediction) {
+    function _randomPrediction() internal view returns (uint256[] memory prediction) {
         prediction = new uint256[](NUM_CLASSES);
         uint256 sum;
 
