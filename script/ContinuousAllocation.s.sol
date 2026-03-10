@@ -56,7 +56,8 @@ contract ContinuousAllocationScript is Script, Test {
         }
 
         int256[] memory initialZSpaceIndices = new int256[](NUM_BEACONS);
-        IGroupManager manager = new GroupManager(initialIndices, initialZSpaceIndices, verifier, groupFn, groupTransform);
+        IGroupManager manager =
+            new GroupManager(initialIndices, initialZSpaceIndices, verifier, groupFn, groupTransform);
         IMemberBeacon[] memory beacons = manager.memberBeacons();
 
         for (uint256 i = 0; i < UPDATE_COUNT; i++) {

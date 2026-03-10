@@ -74,6 +74,7 @@ contract DiscreteAllocation is IGroupFn {
     /// @inheritdoc IGroupFn
     function zSpaceIndices(int256[] memory oldZSpaceIndices, uint256[] memory prediction)
         external
+        view
         returns (int256[] memory)
     {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
