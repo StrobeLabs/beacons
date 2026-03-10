@@ -52,7 +52,7 @@ contract DiscreteAllocation is IGroupFn {
         DECAY = decay.toInt256();
 
         uint256 probSum;
-        for (uint256 i; i < NUM_CLASSES; ++i) {
+        for (uint256 i; i < NUM_CLASSES; i++) {
             if (classProbs[i] == 0 || classProbs[i] >= WAD) revert InvalidClassProb();
             probSum += classProbs[i];
         }
@@ -81,7 +81,7 @@ contract DiscreteAllocation is IGroupFn {
 
         // find the max prediction value and index
         (uint256 maxVal, uint256 maxIdx) = (prediction[0], 0);
-        for (uint256 i = 1; i < NUM_CLASSES; ++i) {
+        for (uint256 i = 1; i < NUM_CLASSES; i++) {
             if (prediction[i] > maxVal) {
                 maxVal = prediction[i];
                 maxIdx = i;
@@ -90,7 +90,7 @@ contract DiscreteAllocation is IGroupFn {
 
         // decay all zs if DECAY < 1; otherwise skip to save gas
         if (DECAY != INT_WAD) {
-            for (uint256 i; i < NUM_RELEVANT_CLASSES; ++i) {
+            for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
                 oldZSpaceIndices[i] = DECAY.sMulWad(oldZSpaceIndices[i]);
             }
         }

@@ -52,7 +52,7 @@ contract ContinuousAllocation is IGroupFn {
         DECAY = decay.toInt256();
 
         uint256 probSum;
-        for (uint256 i; i < NUM_CLASSES; ++i) {
+        for (uint256 i; i < NUM_CLASSES; i++) {
             if (classProbs[i] == 0 || classProbs[i] >= WAD) revert InvalidClassProb();
             probSum += classProbs[i];
         }
