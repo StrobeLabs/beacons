@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {CGBM} from "../CGBM.sol";
+
+/// @title CGBMFactory
+/// @notice A factory for creating CGBM base function instances.
+contract CGBMFactory {
+    /// @notice Creates a new CGBM base function.
+    /// @param sigmaBase The base sigma value.
+    /// @param scalingFactor The scaling factor.
+    /// @param alpha The alpha parameter.
+    /// @param decay The decay parameter.
+    /// @param initialSigmaRatio The initial sigma ratio.
+    /// @param varianceScaling Whether to use variance scaling.
+    /// @return baseFn The newly created CGBM instance.
+    function createBaseFn(
+        uint256 sigmaBase,
+        uint256 scalingFactor,
+        uint256 alpha,
+        uint256 decay,
+        uint256 initialSigmaRatio,
+        bool varianceScaling
+    ) external returns (CGBM) {
+        return new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio, varianceScaling);
+    }
+}
