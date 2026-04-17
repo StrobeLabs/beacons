@@ -3,8 +3,9 @@ pragma solidity 0.8.30;
 
 // Preprocessor factories
 import {ArgmaxFactory} from "../src/core/standalone/preprocessors/factories/ArgmaxFactory.sol";
-import {IdentityPreprocessorFactory} from
-    "../src/core/standalone/preprocessors/factories/IdentityPreprocessorFactory.sol";
+import {
+    IdentityPreprocessorFactory
+} from "../src/core/standalone/preprocessors/factories/IdentityPreprocessorFactory.sol";
 import {TernaryToBinaryFactory} from "../src/core/standalone/preprocessors/factories/TernaryToBinaryFactory.sol";
 import {ThresholdFactory} from "../src/core/standalone/preprocessors/factories/ThresholdFactory.sol";
 
