@@ -12,7 +12,6 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
-  id-token: write
 
 jobs:
   audit:
@@ -51,7 +50,8 @@ jobs:
       - name: Checkout submodules
         run: git submodule update --init --recursive
 
-      - uses: foundry-rs/foundry-toolchain@v1
+      # foundry-rs/foundry-toolchain@v1
+      - uses: foundry-rs/foundry-toolchain@8789b3e21e6c11b2697f5eb56eddae542f746c10
 
       - name: Acknowledge trigger
         env:
@@ -64,7 +64,8 @@ jobs:
             --body "Audit started by @${TRIGGER_USER} on \`${HEAD_SHA}\`. Follow progress in the sticky comment below."
 
       - name: Run Claude audit
-        uses: anthropics/claude-code-action@v1
+        # anthropics/claude-code-action@v1 (v1.0.99)
+        uses: anthropics/claude-code-action@c3d45e8e941e1b2ad7b278c57482d9c5bf1f35b3
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           use_sticky_comment: true
