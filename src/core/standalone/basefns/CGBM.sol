@@ -40,13 +40,7 @@ contract CGBM is IBaseFn {
     uint256 public effectiveN;
 
     /// @dev All parameters are scaled by WAD.
-    constructor(
-        uint256 sigmaBase,
-        uint256 scalingFactor,
-        uint256 alpha,
-        uint256 decay,
-        uint256 initialSigmaRatio
-    ) {
+    constructor(uint256 sigmaBase, uint256 scalingFactor, uint256 alpha, uint256 decay, uint256 initialSigmaRatio) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
         if (decay > WAD) revert InvalidDecay();
@@ -97,8 +91,7 @@ contract CGBM is IBaseFn {
 
         // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
         uint256 varianceFactor =
-            (oneMinusPHat.mulWad(oneMinusPHat).mulWad(fSqUp) + pHat.mulWad(pHat).mulWad(fSqDown))
-                .divWad(effectiveN);
+            (oneMinusPHat.mulWad(oneMinusPHat).mulWad(fSqUp) + pHat.mulWad(pHat).mulWad(fSqDown)).divWad(effectiveN);
 
         // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
         uint256 sqrtVariance = varianceFactor.sqrtWad();

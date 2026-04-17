@@ -65,8 +65,6 @@ contract DGBM is IBaseFn {
         // symmetric return formula: linear in posRate, eliminates Jensen drift
         // positive: sigmaBase * scalingFactor * (1 - positiveRate)
         // negative: -sigmaBase * scalingFactor * positiveRate
-        return pos
-            ? SCALED_SIGMA_BASE.mulWad(WAD - posRate).toInt256()
-            : -SCALED_SIGMA_BASE.mulWad(posRate).toInt256();
+        return pos ? SCALED_SIGMA_BASE.mulWad(WAD - posRate).toInt256() : -SCALED_SIGMA_BASE.mulWad(posRate).toInt256();
     }
 }
