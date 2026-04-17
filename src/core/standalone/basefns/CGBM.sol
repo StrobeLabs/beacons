@@ -86,8 +86,10 @@ contract CGBM is IBaseFn {
         mDown = DECAY.mulWad(mDown);
         pos ? mUp += m : mDown += m;
 
-        // sigmaRatio = mDown / mUp
-        uint256 sigmaRatio = mDown.divWad(mUp);
+        // pHat = mUp / (mUp + mDown), oneMinusPHat = mDown / (mUp + mDown)
+        uint256 mTotal = mUp + mDown;
+        uint256 pHat = mUp.divWad(mTotal);
+        uint256 oneMinusPHat = mDown.divWad(mTotal);
 
         // sigma = sigmaBase * scalingFactor
         uint256 sigma = SCALED_SIGMA_BASE;
@@ -103,18 +105,20 @@ contract CGBM is IBaseFn {
             // decay effectiveN, then add 1
             effectiveN = DECAY.mulWad(effectiveN) + WAD;
 
-            // varianceFactor = (sigmaRatio^2 * fSqUp + fSqDown) / effectiveN
-            uint256 sigmaRatioSq = sigmaRatio.mulWad(sigmaRatio);
-            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUp) + fSqDown).divWad(effectiveN);
+            // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
+            uint256 varianceFactor =
+                (oneMinusPHat.mulWad(oneMinusPHat).mulWad(fSqUp) + pHat.mulWad(pHat).mulWad(fSqDown))
+                    .divWad(effectiveN);
 
             // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
             uint256 sqrtVariance = varianceFactor.sqrtWad();
             sigma = SCALED_SIGMA_BASE.divWad(sqrtVariance);
         }
 
-        // zDelta =
-        // positive: magnitude * sigma * sigmaRatio
-        // negative: -magnitude * sigma
-        return pos ? m.mulWad(sigma).mulWad(sigmaRatio).toInt256() : -m.mulWad(sigma).toInt256();
+        // symmetric return formula: linear in pHat, eliminates Jensen drift
+        // positive: magnitude * sigma * (1 - pHat)
+        // negative: -magnitude * sigma * pHat
+        uint256 mSigma = m.mulWad(sigma);
+        return pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
     }
 }
