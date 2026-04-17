@@ -19,7 +19,6 @@ contract LBCGBMFactory {
     /// @param alpha The alpha parameter for CGBM.
     /// @param decay The decay parameter for CGBM.
     /// @param initialSigmaRatio The initial sigma ratio for CGBM.
-    /// @param varianceScaling Whether to use variance scaling in CGBM.
     /// @param minIndex The minimum index for the Bounded transform.
     /// @param maxIndex The maximum index for the Bounded transform.
     /// @param steepness The steepness for the Bounded transform.
@@ -33,7 +32,6 @@ contract LBCGBMFactory {
         uint256 alpha,
         uint256 decay,
         uint256 initialSigmaRatio,
-        bool varianceScaling,
         uint256 minIndex,
         uint256 maxIndex,
         uint256 steepness,
@@ -41,7 +39,7 @@ contract LBCGBMFactory {
     ) external returns (StandaloneBeacon) {
         ECDSAVerifier verifier = new ECDSAVerifier(signer);
         Identity preprocessor = new Identity(measurementScale);
-        CGBM baseFn = new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio, varianceScaling);
+        CGBM baseFn = new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio);
         Bounded transform = new Bounded(minIndex, maxIndex, steepness);
         return new StandaloneBeacon(verifier, preprocessor, baseFn, transform, initialIndex);
     }

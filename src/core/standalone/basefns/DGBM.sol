@@ -23,8 +23,6 @@ contract DGBM is IBaseFn {
 
     /// @notice The base volatility scaled by scalingFactor. Scaled by WAD.
     uint256 public immutable SCALED_SIGMA_BASE;
-    /// @notice The base volatility scaled by scalingFactor and negated. Scaled by WAD.
-    int256 public immutable NEG_SCALED_SIGMA_BASE;
     /// @notice EMA decay factor. Scaled by WAD (cumulative when set to 1).
     uint256 public immutable DECAY;
 
@@ -41,7 +39,6 @@ contract DGBM is IBaseFn {
         if (initialPositiveRate == 0 || initialPositiveRate >= WAD) revert InvalidPositiveRate();
 
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
-        NEG_SCALED_SIGMA_BASE = -SCALED_SIGMA_BASE.toInt256();
         DECAY = decay;
 
         // derive nUp & nDown from positiveRate = nUp / (nUp + nDown)
@@ -65,9 +62,9 @@ contract DGBM is IBaseFn {
         // positiveRate = nUp / (nUp + nDown)
         uint256 posRate = nUp.divWad(nUp + nDown);
 
-        // zDelta =
-        // positive: sigmaBase * scalingFactor * (1 - positiveRate) / positiveRate
-        // negative: -sigmaBase * scalingFactor
-        return pos ? SCALED_SIGMA_BASE.mulWad(WAD - posRate).divWad(posRate).toInt256() : NEG_SCALED_SIGMA_BASE;
+        // symmetric return formula: linear in posRate, eliminates Jensen drift
+        // positive: sigmaBase * scalingFactor * (1 - positiveRate)
+        // negative: -sigmaBase * scalingFactor * positiveRate
+        return pos ? SCALED_SIGMA_BASE.mulWad(WAD - posRate).toInt256() : -SCALED_SIGMA_BASE.mulWad(posRate).toInt256();
     }
 }

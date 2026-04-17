@@ -27,8 +27,6 @@ contract CGBM is IBaseFn {
     int256 public immutable ALPHA;
     /// @notice EMA decay factor. Scaled by WAD (cumulative when set to 1).
     uint256 public immutable DECAY;
-    /// @notice Whether to apply variance scaling to normalize total volatility.
-    bool public immutable VARIANCE_SCALING;
 
     /// @notice Decay-adjusted sum of positive magnitudes. Scaled by WAD.
     uint256 public mUp;
@@ -42,14 +40,7 @@ contract CGBM is IBaseFn {
     uint256 public effectiveN;
 
     /// @dev All parameters are scaled by WAD.
-    constructor(
-        uint256 sigmaBase,
-        uint256 scalingFactor,
-        uint256 alpha,
-        uint256 decay,
-        uint256 initialSigmaRatio,
-        bool varianceScaling
-    ) {
+    constructor(uint256 sigmaBase, uint256 scalingFactor, uint256 alpha, uint256 decay, uint256 initialSigmaRatio) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
         if (decay > WAD) revert InvalidDecay();
@@ -58,16 +49,12 @@ contract CGBM is IBaseFn {
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
         ALPHA = alpha.toInt256();
         DECAY = decay;
-        VARIANCE_SCALING = varianceScaling;
 
         mUp = WAD;
         mDown = initialSigmaRatio;
-
-        if (VARIANCE_SCALING) {
-            fSqUp = WAD;
-            fSqDown = initialSigmaRatio.mulWad(initialSigmaRatio);
-            effectiveN = WAD;
-        }
+        fSqUp = WAD;
+        fSqDown = initialSigmaRatio.mulWad(initialSigmaRatio);
+        effectiveN = WAD;
     }
 
     /// @inheritdoc IBaseFn
@@ -86,35 +73,34 @@ contract CGBM is IBaseFn {
         mDown = DECAY.mulWad(mDown);
         pos ? mUp += m : mDown += m;
 
-        // sigmaRatio = mDown / mUp
-        uint256 sigmaRatio = mDown.divWad(mUp);
+        // pHat = mUp / (mUp + mDown), oneMinusPHat = mDown / (mUp + mDown)
+        uint256 mTotal = mUp + mDown;
+        uint256 pHat = mUp.divWad(mTotal);
+        uint256 oneMinusPHat = mDown.divWad(mTotal);
 
-        // sigma = sigmaBase * scalingFactor
-        uint256 sigma = SCALED_SIGMA_BASE;
-        if (VARIANCE_SCALING) {
-            // magnitude^2
-            uint256 mSq = m.mulWad(m);
+        // variance scaling: normalize sigma so realized variance is approximately constant
+        uint256 mSq = m.mulWad(m);
 
-            // decay fSqUp and fSqDown, then add magnitude^2 to the appropriate sum
-            fSqUp = DECAY.mulWad(fSqUp);
-            fSqDown = DECAY.mulWad(fSqDown);
-            pos ? fSqUp += mSq : fSqDown += mSq;
+        // decay fSqUp and fSqDown, then add magnitude^2 to the appropriate sum
+        fSqUp = DECAY.mulWad(fSqUp);
+        fSqDown = DECAY.mulWad(fSqDown);
+        pos ? fSqUp += mSq : fSqDown += mSq;
 
-            // decay effectiveN, then add 1
-            effectiveN = DECAY.mulWad(effectiveN) + WAD;
+        // decay effectiveN, then add 1
+        effectiveN = DECAY.mulWad(effectiveN) + WAD;
 
-            // varianceFactor = (sigmaRatio^2 * fSqUp + fSqDown) / effectiveN
-            uint256 sigmaRatioSq = sigmaRatio.mulWad(sigmaRatio);
-            uint256 varianceFactor = (sigmaRatioSq.mulWad(fSqUp) + fSqDown).divWad(effectiveN);
+        // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
+        uint256 varianceFactor =
+            (oneMinusPHat.mulWad(oneMinusPHat).mulWad(fSqUp) + pHat.mulWad(pHat).mulWad(fSqDown)).divWad(effectiveN);
 
-            // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
-            uint256 sqrtVariance = varianceFactor.sqrtWad();
-            sigma = SCALED_SIGMA_BASE.divWad(sqrtVariance);
-        }
+        // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
+        uint256 sqrtVariance = varianceFactor.sqrtWad();
+        uint256 sigma = SCALED_SIGMA_BASE.divWad(sqrtVariance);
 
-        // zDelta =
-        // positive: magnitude * sigma * sigmaRatio
-        // negative: -magnitude * sigma
-        return pos ? m.mulWad(sigma).mulWad(sigmaRatio).toInt256() : -m.mulWad(sigma).toInt256();
+        // symmetric return formula: linear in pHat, eliminates Jensen drift
+        // positive: magnitude * sigma * (1 - pHat)
+        // negative: -magnitude * sigma * pHat
+        uint256 mSigma = m.mulWad(sigma);
+        return pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
     }
 }

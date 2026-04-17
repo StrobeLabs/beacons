@@ -12,16 +12,14 @@ contract CGBMFactory {
     /// @param alpha The alpha parameter.
     /// @param decay The decay parameter.
     /// @param initialSigmaRatio The initial sigma ratio.
-    /// @param varianceScaling Whether to use variance scaling.
     /// @return baseFn The newly created CGBM instance.
     function createBaseFn(
         uint256 sigmaBase,
         uint256 scalingFactor,
         uint256 alpha,
         uint256 decay,
-        uint256 initialSigmaRatio,
-        bool varianceScaling
+        uint256 initialSigmaRatio
     ) external returns (CGBM) {
-        return new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio, varianceScaling);
+        return new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio);
     }
 }
