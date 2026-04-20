@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {CallerBound} from "../../base/CallerBound.sol";
 import {IBaseFn} from "../../../interfaces/IBaseFn.sol";
 import {HALF_WAD, WAD} from "../../../libraries/Constants.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
@@ -8,7 +9,7 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title CGBM
 /// @notice A base function that transforms a binary prediction into a log return.
-contract CGBM is IBaseFn {
+contract CGBM is CallerBound, IBaseFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
@@ -59,6 +60,8 @@ contract CGBM is IBaseFn {
 
     /// @inheritdoc IBaseFn
     function zDelta(uint256 prediction) external returns (int256) {
+        _checkAuthorizedCaller();
+
         if (prediction > WAD) revert InvalidPrediction();
         // when prediction equals 0.5, treated as negative
         bool pos = prediction > HALF_WAD;

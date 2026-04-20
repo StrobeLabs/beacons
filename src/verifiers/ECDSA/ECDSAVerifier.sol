@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {CallerBound} from "../../core/base/CallerBound.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
 import {ECDSA} from "@solady/src/utils/ECDSA.sol";
 import {EIP712} from "@solady/src/utils/EIP712.sol";
@@ -8,7 +9,7 @@ import {EfficientHashLib} from "@solady/src/utils/EfficientHashLib.sol";
 
 /// @title ECDSAVerifier
 /// @notice A verifier that checks if a measurement was signed by a designated signer.
-contract ECDSAVerifier is EIP712, IVerifier {
+contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     /// @notice Thrown when the recovered signer does not match the designated signer.
     error InvalidSigner();
 
@@ -37,6 +38,8 @@ contract ECDSAVerifier is EIP712, IVerifier {
     /// @inheritdoc IVerifier
     /// @dev The proof is the ECDSA signature
     function verify(bytes calldata proof, bytes calldata inputs) external returns (uint256[] memory measurement) {
+        _checkAuthorizedCaller();
+
         bytes32 proofHash = ECDSA.canonicalHashCalldata(proof);
         if (usedProofs[proofHash]) revert ProofReplay();
         usedProofs[proofHash] = true;

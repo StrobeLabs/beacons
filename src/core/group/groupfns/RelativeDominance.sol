@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {CallerBound} from "../../base/CallerBound.sol";
 import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
 import {WAD} from "../../../libraries/Constants.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
@@ -10,7 +11,7 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 /// @notice A group function that calculates z-space indices using geometric mean dominance with dual EMAs.
 /// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. The irrelevant
 ///      class is treated as the 0th index.
-contract RelativeDominance is IGroupFn {
+contract RelativeDominance is CallerBound, IGroupFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
@@ -78,6 +79,8 @@ contract RelativeDominance is IGroupFn {
         external
         returns (int256[] memory)
     {
+        _checkAuthorizedCaller();
+
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
 
         // weight = 1 - irrelevant probability

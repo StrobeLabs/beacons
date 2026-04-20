@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {ICallerBound} from "../../src/interfaces/ICallerBound.sol";
 import {ECDSAVerifier} from "../../src/verifiers/ECDSA/ECDSAVerifier.sol";
 import {Test} from "forge-std/Test.sol";
 
@@ -12,6 +13,7 @@ contract ECDSAVerifierTest is Test {
     function setUp() public {
         (signer, signerPk) = makeAddrAndKey("signer");
         verifier = new ECDSAVerifier(signer);
+        verifier.bind(address(this));
     }
 
     function testFuzz_verify(
@@ -82,8 +84,29 @@ contract ECDSAVerifierTest is Test {
         assertEq(recoveredMeasurement, measurement);
 
         ECDSAVerifier duplicateVerifier = new ECDSAVerifier(signer);
+        duplicateVerifier.bind(address(this));
 
         vm.expectRevert(ECDSAVerifier.InvalidSigner.selector);
         duplicateVerifier.verify(signature, encodedInputs);
+    }
+
+    function test_verify_Reverts_WhenCallerIsNotAuthorized(uint256[] calldata measurement, uint256 nonce) public {
+        ECDSAVerifier unboundVerifier = new ECDSAVerifier(signer);
+
+        bytes32 digest = unboundVerifier.digest(measurement, nonce);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
+        bytes memory signature = abi.encodePacked(r, s, v);
+        bytes memory encodedInputs = abi.encode(measurement, nonce);
+
+        vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
+        unboundVerifier.verify(signature, encodedInputs);
+    }
+
+    function test_bind_Reverts_WhenCalledTwice(address otherCaller) public {
+        vm.assume(otherCaller != address(0));
+        vm.assume(otherCaller != address(this));
+
+        vm.expectRevert(ICallerBound.AlreadyBound.selector);
+        verifier.bind(otherCaller);
     }
 }

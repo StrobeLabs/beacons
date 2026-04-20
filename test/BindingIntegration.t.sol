@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma solidity 0.8.30;
+
+import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
+import {IBaseFn} from "../src/interfaces/IBaseFn.sol";
+import {IGroupFn} from "../src/interfaces/IGroupFn.sol";
+import {IVerifier} from "../src/interfaces/IVerifier.sol";
+import {IdentityBeacon} from "../src/core/identity/IdentityBeacon.sol";
+import {StandaloneBeacon} from "../src/core/standalone/StandaloneBeacon.sol";
+import {Identity} from "../src/core/standalone/preprocessors/Identity.sol";
+import {CGBM} from "../src/core/standalone/basefns/CGBM.sol";
+import {Bounded} from "../src/core/standalone/transforms/Bounded.sol";
+import {GroupManager} from "../src/core/group/GroupManager.sol";
+import {Dominance} from "../src/core/group/groupfns/Dominance.sol";
+import {GMNormalize} from "../src/core/group/transforms/GMNormalize.sol";
+import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
+import {IMemberBeacon} from "../src/interfaces/IMemberBeacon.sol";
+import {Test} from "forge-std/Test.sol";
+
+contract BindingIntegrationTest is Test {
+    uint256 internal constant WAD = 1e18;
+
+    address internal signer;
+    uint256 internal signerPk;
+    address internal attacker;
+
+    function setUp() public {
+        (signer, signerPk) = makeAddrAndKey("signer");
+        attacker = makeAddr("attacker");
+    }
+
+    function test_identityBeacon_BindsVerifierAndRejectsDirectVerifierCalls() public {
+        ECDSAVerifier verifier = new ECDSAVerifier(signer);
+        IdentityBeacon beacon = new IdentityBeacon(verifier, 100);
+
+        assertEq(verifier.authorizedCaller(), address(beacon));
+
+        bytes memory proof;
+        bytes memory inputs;
+        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(123), 1);
+
+        vm.prank(attacker);
+        vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
+        verifier.verify(proof, inputs);
+
+        beacon.update(proof, inputs);
+        assertEq(beacon.index(), 123);
+    }
+
+    function test_standaloneBeacon_BindsMutableChildrenAndStillUpdates() public {
+        ECDSAVerifier verifier = new ECDSAVerifier(signer);
+        Identity preprocessor = new Identity(WAD);
+        CGBM baseFn = new CGBM(0.1e18, WAD, WAD, WAD / 2, WAD);
+        Bounded transform = new Bounded(100, 200, WAD);
+        StandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, 150);
+
+        assertEq(verifier.authorizedCaller(), address(beacon));
+        assertEq(baseFn.authorizedCaller(), address(beacon));
+
+        bytes memory proof;
+        bytes memory inputs;
+        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(WAD), 2);
+
+        vm.prank(attacker);
+        vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
+        verifier.verify(proof, inputs);
+
+        vm.prank(attacker);
+        vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
+        baseFn.zDelta(WAD);
+
+        beacon.update(proof, inputs);
+        assertGt(beacon.index(), 150);
+    }
+
+    function test_groupManager_BindsMutableChildrenAndStillUpdatesMembers() public {
+        ECDSAVerifier verifier = new ECDSAVerifier(signer);
+        Dominance groupFn = new Dominance(3, 0.1e18, WAD / 2, _groupInitialEma());
+        GMNormalize groupTransform = new GMNormalize(WAD);
+
+        uint256[] memory initialIndices = new uint256[](2);
+        initialIndices[0] = WAD;
+        initialIndices[1] = WAD;
+
+        int256[] memory initialZs = new int256[](2);
+        GroupManager groupManager = new GroupManager(initialIndices, initialZs, verifier, groupFn, groupTransform);
+
+        assertEq(verifier.authorizedCaller(), address(groupManager));
+        assertEq(groupFn.authorizedCaller(), address(groupManager));
+
+        bytes memory proof;
+        bytes memory inputs;
+        (proof, inputs) = _signedMeasurement(verifier, _groupPrediction(), 3);
+
+        vm.prank(attacker);
+        vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
+        verifier.verify(proof, inputs);
+
+        vm.prank(attacker);
+        vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
+        groupFn.zSpaceIndices(initialZs, _groupPrediction());
+
+        IMemberBeacon[] memory members = groupManager.memberBeacons();
+        uint256 before0 = members[0].index();
+        uint256 before1 = members[1].index();
+
+        groupManager.update(proof, inputs);
+
+        assertTrue(members[0].index() != before0 || members[1].index() != before1);
+    }
+
+    function _singleMeasurement(uint256 value) internal pure returns (uint256[] memory measurement) {
+        measurement = new uint256[](1);
+        measurement[0] = value;
+    }
+
+    function _groupPrediction() internal pure returns (uint256[] memory prediction) {
+        prediction = new uint256[](3);
+        prediction[0] = 0.2e18;
+        prediction[1] = 0.3e18;
+        prediction[2] = 0.5e18;
+    }
+
+    function _groupInitialEma() internal pure returns (uint256[] memory ema) {
+        ema = new uint256[](2);
+        ema[0] = WAD;
+        ema[1] = WAD;
+    }
+
+    function _signedMeasurement(ECDSAVerifier verifier, uint256[] memory measurement, uint256 nonce)
+        internal
+        view
+        returns (bytes memory proof, bytes memory inputs)
+    {
+        bytes32 digest = verifier.digest(measurement, nonce);
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
+        proof = abi.encodePacked(r, s, v);
+        inputs = abi.encode(measurement, nonce);
+    }
+}
