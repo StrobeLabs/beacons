@@ -18,6 +18,8 @@ contract Bounded is ITransform {
     error MinGreaterThanMax();
     /// @notice Thrown when steepness is 0.
     error InvalidSteepness();
+    /// @notice Thrown when index is outside the finite invertible range.
+    error InvalidIndex();
 
     /// @notice The minimum index value.
     uint256 public immutable MIN_INDEX;
@@ -46,5 +48,16 @@ contract Bounded is ITransform {
         uint256 sigmoid = INT_WAD.sDivWad(INT_WAD + (-adjZ).expWad()).toUint256();
         // index = minIndex + (maxIndex - minIndex) * sigmoid
         return MIN_INDEX + INDEX_RANGE.mulWad(sigmoid);
+    }
+
+    /// @inheritdoc ITransform
+    function toZSpace(uint256 index) external view returns (int256) {
+        if (index <= MIN_INDEX || index >= MIN_INDEX + INDEX_RANGE) revert InvalidIndex();
+
+        uint256 sigmoid = (index - MIN_INDEX).divWad(INDEX_RANGE);
+        if (sigmoid == 0 || sigmoid >= WAD) revert InvalidIndex();
+
+        int256 adjZ = sigmoid.divWad(WAD - sigmoid).toInt256().lnWad();
+        return adjZ.sDivWad(STEEPNESS);
     }
 }

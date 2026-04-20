@@ -14,7 +14,7 @@ contract UnboundedTest is Test {
     uint256 public immutable MAX_INITIAL_INDEX = type(uint256).max / EXP_OVERFLOW.expWad().toUint256();
 
     function testFuzz_toIndex(uint256 initialIndex, int256 zSpaceIndex) public {
-        initialIndex = bound(initialIndex, 0, MAX_INITIAL_INDEX);
+        initialIndex = bound(initialIndex, 1, MAX_INITIAL_INDEX);
         Unbounded transform = new Unbounded(initialIndex);
 
         zSpaceIndex = zSpaceIndex.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
@@ -22,5 +22,30 @@ contract UnboundedTest is Test {
         uint256 index = transform.toIndex(zSpaceIndex);
 
         assertEq(index, expectedIndex);
+    }
+
+    function testFuzz_toZSpace_RoundTrips(uint256 initialIndex, int256 zSpaceIndex) public {
+        initialIndex = bound(initialIndex, 1, MAX_INITIAL_INDEX);
+        Unbounded transform = new Unbounded(initialIndex);
+
+        zSpaceIndex = zSpaceIndex.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
+        uint256 index = transform.toIndex(zSpaceIndex);
+        vm.assume(index > 0);
+
+        int256 roundTripZSpaceIndex = transform.toZSpace(index);
+        assertApproxEqAbs(transform.toIndex(roundTripZSpaceIndex), index, index / 1e9 + 1);
+    }
+
+    function test_Reverts_ZeroInitialIndex() public {
+        vm.expectRevert(Unbounded.InvalidInitialIndex.selector);
+        new Unbounded(0);
+    }
+
+    function testFuzz_toZSpace_Reverts_ZeroIndex(uint256 initialIndex) public {
+        initialIndex = bound(initialIndex, 1, MAX_INITIAL_INDEX);
+        Unbounded transform = new Unbounded(initialIndex);
+
+        vm.expectRevert(Unbounded.InvalidIndex.selector);
+        transform.toZSpace(0);
     }
 }

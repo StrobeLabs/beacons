@@ -11,18 +11,16 @@ import {GroupManager} from "./GroupManager.sol";
 contract GroupManagerFactory {
     /// @notice Creates a new GroupManager.
     /// @param initialIndices The initial indices for each member beacon.
-    /// @param initialZSpaceIndices The initial z-space indices for each member beacon.
     /// @param verifier The verifier instance.
     /// @param groupFn The group function instance.
     /// @param groupTransform The group transform instance.
     /// @return groupManager The newly created GroupManager instance.
     function createGroupManager(
         uint256[] memory initialIndices,
-        int256[] memory initialZSpaceIndices,
         IVerifier verifier,
         IGroupFn groupFn,
         IGroupTransform groupTransform
     ) external returns (GroupManager) {
-        return new GroupManager(initialIndices, initialZSpaceIndices, verifier, groupFn, groupTransform);
+        return new GroupManager(initialIndices, verifier, groupFn, groupTransform);
     }
 }

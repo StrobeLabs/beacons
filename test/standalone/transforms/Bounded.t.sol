@@ -34,6 +34,41 @@ contract BoundedTest is Test {
         assertLe(index, maxIndex);
     }
 
+    function testFuzz_toZSpace_RoundTrips(uint256 minIndex, uint256 maxIndex, uint256 steepness, int256 zSpaceIndex)
+        public
+    {
+        maxIndex = bound(maxIndex, 3, LARGEST_MAX_INDEX);
+        minIndex = bound(minIndex, 0, maxIndex - 2);
+        steepness = bound(steepness, 1, LARGEST_STEEPNESS);
+
+        uint256 absMaxZSpaceIndex = (type(int256).max / steepness.toInt256()).abs();
+        vm.assume(zSpaceIndex.abs() < absMaxZSpaceIndex);
+        int256 adjZ = zSpaceIndex.sMulWad(steepness.toInt256());
+        vm.assume(adjZ > EXP_UNDERFLOW && adjZ < EXP_OVERFLOW);
+
+        Bounded transform = new Bounded(minIndex, maxIndex, steepness);
+
+        uint256 index = transform.toIndex(zSpaceIndex);
+        vm.assume(index > minIndex && index < maxIndex);
+
+        int256 roundTripZSpaceIndex = transform.toZSpace(index);
+        uint256 tolerance = index / 1e5 + 1024;
+        assertApproxEqAbs(transform.toIndex(roundTripZSpaceIndex), index, tolerance);
+    }
+
+    function testFuzz_toZSpace_Reverts_OnBounds(uint256 minIndex, uint256 maxIndex, uint256 steepness, bool useMax)
+        public
+    {
+        maxIndex = bound(maxIndex, 2, LARGEST_MAX_INDEX);
+        minIndex = bound(minIndex, 0, maxIndex - 1);
+        steepness = bound(steepness, 1, LARGEST_STEEPNESS);
+
+        Bounded transform = new Bounded(minIndex, maxIndex, steepness);
+
+        vm.expectRevert(Bounded.InvalidIndex.selector);
+        transform.toZSpace(useMax ? maxIndex : minIndex);
+    }
+
     function testFuzz_MaxIndexTooLarge(uint256 minIndex, uint256 maxIndex, uint256 steepness) public {
         maxIndex = bound(maxIndex, LARGEST_MAX_INDEX + 1, type(uint256).max);
         minIndex = bound(minIndex, 0, maxIndex - 1);
