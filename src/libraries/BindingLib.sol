@@ -13,8 +13,7 @@ library BindingLib {
     ///      Reverts if the component is already bound to a different caller. No-ops for components that do not
     ///      implement `authorizedCaller()`.
     function bindComponent(address component) internal {
-        (bool ok, bytes memory data) =
-            component.staticcall(abi.encodeCall(ICallerBound.authorizedCaller, ()));
+        (bool ok, bytes memory data) = component.staticcall(abi.encodeCall(ICallerBound.authorizedCaller, ()));
         if (!ok || data.length != 32) return;
 
         address currentCaller = abi.decode(data, (address));

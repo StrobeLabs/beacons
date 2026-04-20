@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
-import {IBaseFn} from "../src/interfaces/IBaseFn.sol";
-import {IGroupFn} from "../src/interfaces/IGroupFn.sol";
-import {IVerifier} from "../src/interfaces/IVerifier.sol";
-import {IdentityBeacon} from "../src/core/identity/IdentityBeacon.sol";
-import {StandaloneBeacon} from "../src/core/standalone/StandaloneBeacon.sol";
-import {Identity} from "../src/core/standalone/preprocessors/Identity.sol";
-import {CGBM} from "../src/core/standalone/basefns/CGBM.sol";
-import {Bounded} from "../src/core/standalone/transforms/Bounded.sol";
 import {GroupManager} from "../src/core/group/GroupManager.sol";
 import {Dominance} from "../src/core/group/groupfns/Dominance.sol";
 import {GMNormalize} from "../src/core/group/transforms/GMNormalize.sol";
-import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
+import {IdentityBeacon} from "../src/core/identity/IdentityBeacon.sol";
+import {StandaloneBeacon} from "../src/core/standalone/StandaloneBeacon.sol";
+import {CGBM} from "../src/core/standalone/basefns/CGBM.sol";
+import {Identity} from "../src/core/standalone/preprocessors/Identity.sol";
+import {Bounded} from "../src/core/standalone/transforms/Bounded.sol";
+import {IBaseFn} from "../src/interfaces/IBaseFn.sol";
+import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
+import {IGroupFn} from "../src/interfaces/IGroupFn.sol";
 import {IMemberBeacon} from "../src/interfaces/IMemberBeacon.sol";
+import {IVerifier} from "../src/interfaces/IVerifier.sol";
+import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
 import {Test} from "forge-std/Test.sol";
 
 contract BindingIntegrationTest is Test {

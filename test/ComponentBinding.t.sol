@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
-import {CGBM} from "../src/core/standalone/basefns/CGBM.sol";
-import {DGBM} from "../src/core/standalone/basefns/DGBM.sol";
 import {Dominance} from "../src/core/group/groupfns/Dominance.sol";
 import {RelativeDominance} from "../src/core/group/groupfns/RelativeDominance.sol";
+import {CGBM} from "../src/core/standalone/basefns/CGBM.sol";
+import {DGBM} from "../src/core/standalone/basefns/DGBM.sol";
+import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
 import {Test} from "forge-std/Test.sol";
 
 contract ComponentBindingTest is Test {
@@ -33,8 +33,7 @@ contract ComponentBindingTest is Test {
     }
 
     function test_relativeDominance_Reverts_WhenCallerIsNotAuthorized() public {
-        RelativeDominance groupFn =
-            new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, _initialEma(), _initialEma());
+        RelativeDominance groupFn = new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, _initialEma(), _initialEma());
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
         groupFn.zSpaceIndices(_oldZs(), _prediction());
