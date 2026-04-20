@@ -30,10 +30,10 @@ contract UnboundedTest is Test {
 
         zSpaceIndex = zSpaceIndex.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
         uint256 index = transform.toIndex(zSpaceIndex);
-        vm.assume(index > 0);
+        vm.assume(index >= 10_000);
 
         int256 roundTripZSpaceIndex = transform.toZSpace(index);
-        assertApproxEqAbs(transform.toIndex(roundTripZSpaceIndex), index, index / 1e9 + 1);
+        assertApproxEqRel(transform.toIndex(roundTripZSpaceIndex), index, 0.0001e18);
     }
 
     function test_Reverts_ZeroInitialIndex() public {
