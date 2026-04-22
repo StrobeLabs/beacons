@@ -55,7 +55,7 @@ contract Bounded is ITransform {
         if (index <= MIN_INDEX || index >= MIN_INDEX + INDEX_RANGE) revert InvalidIndex();
 
         uint256 sigmoid = (index - MIN_INDEX).divWad(INDEX_RANGE);
-        if (sigmoid == 0 || sigmoid >= WAD) revert InvalidIndex();
+        if (sigmoid == 0) revert InvalidIndex();
 
         int256 adjZ = sigmoid.divWad(WAD - sigmoid).toInt256().lnWad();
         return adjZ.sDivWad(STEEPNESS);
