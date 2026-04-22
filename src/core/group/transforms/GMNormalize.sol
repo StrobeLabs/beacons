@@ -14,6 +14,9 @@ contract GMNormalize is BaseGroupTransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
+    /// @notice Thrown when any index is zero.
+    error InvalidIndex();
+
     constructor(uint256 indexScale) BaseGroupTransform(indexScale) {}
 
     /// @inheritdoc IGroupTransform
@@ -42,5 +45,32 @@ contract GMNormalize is BaseGroupTransform {
         }
 
         return indices;
+    }
+
+    /// @inheritdoc IGroupTransform
+    function toZSpaceIndices(uint256[] memory indices) external view returns (int256[] memory zSpaceIndices) {
+        uint256 n = indices.length;
+        if (n == 0) revert EmptyZSpaceArray();
+
+        zSpaceIndices = new int256[](n);
+
+        if (n == 1) {
+            if (indices[0] == 0) revert InvalidIndex();
+            return zSpaceIndices;
+        }
+
+        int256 zSum;
+        for (uint256 i = 0; i < n; i++) {
+            uint256 index = indices[i];
+            if (index == 0) revert InvalidIndex();
+            int256 z = index.divWad(INDEX_SCALE).toInt256().lnWad();
+            zSpaceIndices[i] = z;
+            zSum += z;
+        }
+
+        int256 zMean = zSum / n.toInt256();
+        for (uint256 i = 0; i < n; i++) {
+            zSpaceIndices[i] -= zMean;
+        }
     }
 }

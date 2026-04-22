@@ -10,13 +10,19 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 /// @notice A transform that calculates an unbounded index value from a z-space index.
 contract Unbounded is ITransform {
     using FixedPointMathLib for *;
-    using SafeCastLib for int256;
+    using SafeCastLib for *;
+
+    /// @notice Thrown when the initial index is zero.
+    error InvalidInitialIndex();
+    /// @notice Thrown when index is zero.
+    error InvalidIndex();
 
     /// @notice The initial index value.
     uint256 public immutable INITIAL_INDEX;
 
     /// @dev The initial index should be the same as the initial index of the beacon.
     constructor(uint256 initialIndex) {
+        if (initialIndex == 0) revert InvalidInitialIndex();
         INITIAL_INDEX = initialIndex;
     }
 
@@ -25,5 +31,11 @@ contract Unbounded is ITransform {
         zSpaceIndex = zSpaceIndex.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
         // index = initialIndex * e^z
         return INITIAL_INDEX.mulWad(zSpaceIndex.expWad().toUint256());
+    }
+
+    /// @inheritdoc ITransform
+    function toZSpace(uint256 index) external view returns (int256) {
+        if (index == 0) revert InvalidIndex();
+        return index.divWad(INITIAL_INDEX).toInt256().lnWad();
     }
 }
