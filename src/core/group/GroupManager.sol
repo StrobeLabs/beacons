@@ -6,6 +6,7 @@ import {IGroupManager} from "../../interfaces/IGroupManager.sol";
 import {IGroupTransform} from "../../interfaces/IGroupTransform.sol";
 import {IMemberBeacon} from "../../interfaces/IMemberBeacon.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
+import {BindingLib} from "../../libraries/BindingLib.sol";
 import {MemberBeacon} from "./MemberBeacon.sol";
 
 /// @title GroupManager
@@ -39,6 +40,9 @@ contract GroupManager is IGroupManager {
         for (uint256 i = 0; i < BEACON_COUNT; i++) {
             _memberBeacons[i] = new MemberBeacon(this, _initialIndices[i]);
         }
+
+        BindingLib.bindComponent(address(_verifier));
+        BindingLib.bindComponent(address(_groupFn));
     }
 
     function verifier() external view returns (IVerifier) {

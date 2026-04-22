@@ -3,6 +3,7 @@ pragma solidity 0.8.30;
 
 import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
 import {WAD} from "../../../libraries/Constants.sol";
+import {CallerBound} from "../../base/CallerBound.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
@@ -10,7 +11,7 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 /// @notice A group function that calculates z-space indices using raw dominance factors.
 /// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. The irrelevant
 ///      class is treated as the 0th index.
-contract Dominance is IGroupFn {
+contract Dominance is CallerBound, IGroupFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
@@ -55,6 +56,8 @@ contract Dominance is IGroupFn {
         external
         returns (int256[] memory)
     {
+        _checkAuthorizedCaller();
+
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
 
         // weight = 1 - irrelevant probability

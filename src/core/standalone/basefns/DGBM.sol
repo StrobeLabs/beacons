@@ -3,12 +3,13 @@ pragma solidity 0.8.30;
 
 import {IBaseFn} from "../../../interfaces/IBaseFn.sol";
 import {WAD} from "../../../libraries/Constants.sol";
+import {CallerBound} from "../../base/CallerBound.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title DGBM
 /// @notice A base function that transforms a binary classification into a log return.
-contract DGBM is IBaseFn {
+contract DGBM is CallerBound, IBaseFn {
     using FixedPointMathLib for *;
     using SafeCastLib for uint256;
 
@@ -48,6 +49,8 @@ contract DGBM is IBaseFn {
 
     /// @inheritdoc IBaseFn
     function zDelta(uint256 prediction) external returns (int256) {
+        _checkAuthorizedCaller();
+
         // determine if prediction is negative, positive, or invalid
         bool pos;
         if (prediction == 0) pos = false;

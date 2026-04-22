@@ -5,6 +5,7 @@ import {IBeacon} from "../../interfaces/IBeacon.sol";
 import {IProofUpdatable} from "../../interfaces/IProofUpdatable.sol";
 import {ITwAvg} from "../../interfaces/ITwAvg.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
+import {BindingLib} from "../../libraries/BindingLib.sol";
 import {TwAvg} from "../../libraries/TwAvg.sol";
 
 /// @title IdentityBeacon
@@ -24,6 +25,8 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
         VERIFIER = _verifier;
         _index = _initialIndex;
         _twAvgState.initialize(uint32(block.timestamp));
+
+        BindingLib.bindComponent(address(_verifier));
     }
 
     /// @inheritdoc IBeacon
