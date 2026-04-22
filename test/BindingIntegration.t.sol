@@ -83,7 +83,7 @@ contract BindingIntegrationTest is Test {
         initialIndices[1] = WAD;
 
         int256[] memory initialZs = new int256[](2);
-        GroupManager groupManager = new GroupManager(initialIndices, initialZs, verifier, groupFn, groupTransform);
+        GroupManager groupManager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
 
         assertEq(verifier.authorizedCaller(), address(groupManager));
         assertEq(groupFn.authorizedCaller(), address(groupManager));
