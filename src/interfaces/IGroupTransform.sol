@@ -12,6 +12,11 @@ interface IGroupTransform {
     /// @return indices The index values.
     function toIndices(int256[] memory zSpaceIndices) external view returns (uint256[] memory);
 
+    /// @notice Converts a set of index values into a canonical z-space representation.
+    /// @param indices The index values.
+    /// @return zSpaceIndices The z-space indices. Each element is scaled by WAD.
+    function toZSpaceIndices(uint256[] memory indices) external view returns (int256[] memory);
+
     /// @notice Returns the value outputted indices are scaled by.
     /// @return indexScale The scaling factor.
     function indexScale() external view returns (uint256);

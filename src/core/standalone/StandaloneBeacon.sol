@@ -37,6 +37,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
         PREPROCESSOR = _preprocessor;
         BASE_FN = _baseFn;
         TRANSFORM = _transform;
+        _zSpaceIndex = _transform.toZSpace(_initialIndex);
         _index = _initialIndex;
 
         _twAvgState.initialize(uint32(block.timestamp));

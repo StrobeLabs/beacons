@@ -15,6 +15,8 @@ contract Softmax is BaseGroupTransform {
 
     /// @notice Thrown when steepness == 0.
     error InvalidSteepness();
+    /// @notice Thrown when any index is zero.
+    error InvalidIndex();
 
     /// @notice The steepness parameter for the softmax function. Scaled by WAD.
     int256 public immutable STEEPNESS;
@@ -58,5 +60,32 @@ contract Softmax is BaseGroupTransform {
         }
 
         return indices;
+    }
+
+    /// @inheritdoc IGroupTransform
+    function toZSpaceIndices(uint256[] memory indices) external view returns (int256[] memory zSpaceIndices) {
+        uint256 n = indices.length;
+        if (n == 0) revert EmptyZSpaceArray();
+
+        zSpaceIndices = new int256[](n);
+
+        if (n == 1) {
+            if (indices[0] == 0) revert InvalidIndex();
+            return zSpaceIndices;
+        }
+
+        int256 zSum;
+        for (uint256 i = 0; i < n; i++) {
+            uint256 index = indices[i];
+            if (index == 0) revert InvalidIndex();
+            int256 z = index.toInt256().lnWad();
+            zSpaceIndices[i] = z;
+            zSum += z;
+        }
+
+        int256 zMean = zSum / n.toInt256();
+        for (uint256 i = 0; i < n; i++) {
+            zSpaceIndices[i] = (zSpaceIndices[i] - zMean).sDivWad(STEEPNESS);
+        }
     }
 }

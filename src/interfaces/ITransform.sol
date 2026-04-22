@@ -8,4 +8,9 @@ interface ITransform {
     /// @param zSpaceIndex The z-space index. Scaled by WAD.
     /// @return index The beacon's index value.
     function toIndex(int256 zSpaceIndex) external view returns (uint256);
+
+    /// @notice Converts an index value into its z-space representation.
+    /// @param index The beacon's index value.
+    /// @return zSpaceIndex The z-space index. Scaled by WAD.
+    function toZSpace(uint256 index) external view returns (int256);
 }
