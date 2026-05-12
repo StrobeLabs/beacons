@@ -9,12 +9,22 @@ default:
 
 # Deploy contract to a chain
 # Supported chains: base, base-sepolia, arbitrum, arbitrum-sepolia
-# Usage: just deploy <contract-name> <chain> [constructor-args...]
+# Usage: just deploy <contract-name> <chain> [constructor-args...] [--verify]
 # Special: just deploy factories <chain> — deploys all factory contracts via script
 deploy contract-name chain *args:
     #!/usr/bin/env bash
     set -e
     source .env 2>/dev/null || true
+
+    verify_flag=""
+    constructor_args=()
+    for arg in {{args}}; do
+        if [ "$arg" = "--verify" ]; then
+            verify_flag="--verify"
+        else
+            constructor_args+=("$arg")
+        fi
+    done
 
     # Check if devKey is set in cast wallet
     if ! cast wallet list | grep -q "devKey"; then
@@ -24,15 +34,15 @@ deploy contract-name chain *args:
     fi
 
     if [ "{{contract-name}}" = "factories" ]; then
-        forge script script/DeployFactories.s.sol --rpc-url {{chain}} --account devKey --broadcast --verify -vv
+        forge script script/DeployFactories.s.sol --rpc-url {{chain}} --account devKey --broadcast $verify_flag -vv
     else
         # Build command
-        cmd="forge create {{contract-name}} --rpc-url {{chain}} --account devKey --broadcast --verify -vv"
+        cmd=(forge create {{contract-name}} --rpc-url {{chain}} --account devKey --broadcast $verify_flag -vv)
 
         # Add constructor args if provided
-        if [ -n "{{args}}" ]; then
-            cmd="$cmd --constructor-args {{args}}"
+        if [ ${#constructor_args[@]} -gt 0 ]; then
+            cmd+=(--constructor-args "${constructor_args[@]}")
         fi
 
-        eval $cmd
+        "${cmd[@]}"
     fi
