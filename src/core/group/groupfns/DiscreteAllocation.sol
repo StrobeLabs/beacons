@@ -24,8 +24,6 @@ contract DiscreteAllocation is IGroupFn {
     error InvalidSigmaBase();
     /// @notice Thrown when scaleFactor == 0.
     error InvalidScaleFactor();
-    /// @notice Thrown when the irrelevant class has the highest prediction value.
-    error IrrelevantPrediction();
     /// @notice Thrown when decay is zero or greater than WAD.
     error InvalidDecay();
 
@@ -93,11 +91,9 @@ contract DiscreteAllocation is IGroupFn {
             }
         }
 
-        if (maxIdx == 0) {
-            // when the irrelevant class is the winner, and decay == 1, revert since nothing changes
-            if (DECAY == INT_WAD) revert IrrelevantPrediction();
-        } else {
-            // otherwise, update the z of the winner
+        // an irrelevant winner (maxIdx == 0) carries no allocation signal: decay-only, never revert.
+        // only bump the winner's z when a relevant class wins (a true no-op when DECAY == WAD).
+        if (maxIdx != 0) {
             uint256 winner = maxIdx - 1;
             oldZSpaceIndices[winner] += updateMagnitudes[winner].toInt256();
         }
