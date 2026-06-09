@@ -58,16 +58,14 @@ contract DiscreteAllocation is IGroupFn {
         }
 
         if (probSum != WAD) revert InvalidClassProbsSum();
-        // after checks on probs, remove the irrelevant class prob to get sum used for normalization
-        probSum -= classProbs[0];
 
         // scaledSigmaBase = sigmaBase * scaleFactor
         uint256 scaledSigmaBase = sigmaBase.mulWad(scaleFactor);
 
         updateMagnitudes = new uint256[](NUM_RELEVANT_CLASSES);
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
-            // updateMag = scaledSigmaBase / classProb / probSum
-            updateMagnitudes[i] = scaledSigmaBase.divWad(classProbs[i + 1]).divWad(probSum);
+            // inverse-weight the winner by its unconditional baseline probability: updateMag = scaledSigmaBase / classProb
+            updateMagnitudes[i] = scaledSigmaBase.divWad(classProbs[i + 1]);
         }
     }
 

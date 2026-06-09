@@ -83,13 +83,11 @@ contract RelativeDominance is CallerBound, IGroupFn {
 
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
 
-        // weight = 1 - irrelevant probability
-        uint256 weight = WAD - prediction[0];
         uint256 slowSum;
 
         for (uint256 i = 0; i < NUM_RELEVANT_CLASSES; i++) {
-            // observation = prediction * weight
-            uint256 observation = prediction[i + 1].mulWad(weight);
+            // observation = unconditional class score (index 0 is the irrelevant class)
+            uint256 observation = prediction[i + 1];
 
             // newM = decay * m + observation
             uint256 newMFast = DECAY_FAST.mulWad(mFast[i]) + observation;
