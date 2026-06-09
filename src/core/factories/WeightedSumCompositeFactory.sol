@@ -11,12 +11,13 @@ contract WeightedSumCompositeFactory {
     /// @notice Creates a new CompositeBeacon with a WeightedSum composer.
     /// @param referenceBeacons The reference beacons to compose.
     /// @param weights The weights for the WeightedSum composer.
+    /// @param keeper The address authorized to call update() on the beacon.
     /// @return beacon The newly created CompositeBeacon instance.
-    function createBeacon(IBeacon[] memory referenceBeacons, uint256[] memory weights)
+    function createBeacon(IBeacon[] memory referenceBeacons, uint256[] memory weights, address keeper)
         external
         returns (CompositeBeacon)
     {
         WeightedSum weightedSum = new WeightedSum(weights);
-        return new CompositeBeacon(referenceBeacons, weightedSum);
+        return new CompositeBeacon(referenceBeacons, weightedSum, keeper);
     }
 }
