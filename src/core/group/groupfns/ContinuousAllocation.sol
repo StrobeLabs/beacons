@@ -76,17 +76,29 @@ contract ContinuousAllocation is IGroupFn {
     {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
 
-        // sum of predictions excluding the irrelevant class
+        // sum of predictions excluding the irrelevant class = total relevant mass.
+        // predictions are a WAD-scaled distribution, so predSum <= WAD and the scaling below dampens.
         uint256 predSum;
         for (uint256 i = 1; i < NUM_CLASSES; i++) {
             predSum += prediction[i];
         }
 
+        // no relevant mass => no directional movement; apply decay only (keeps the group update live)
+        if (predSum == 0) {
+            for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
+                oldZSpaceIndices[i] = DECAY.sMulWad(oldZSpaceIndices[i]);
+            }
+            return oldZSpaceIndices;
+        }
+
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
             // normalized prediction = prediction / predSum
             uint256 normPred = prediction[i + 1].divWad(predSum);
-            // delta = scaledSigmaBase * (normalized prediction - normalized baseline probability)
-            int256 delta = SCALED_SIGMA_BASE.sMulWad(normPred.toInt256() - normClassProbs[i]);
+            // delta = scaledSigmaBase * (normalized prediction - normalized baseline) * relevant mass.
+            // scaling by relevant mass dampens mostly-irrelevant predictions instead of moving the
+            // index as hard as a fully-relevant one with the same conditional split.
+            int256 delta =
+                SCALED_SIGMA_BASE.sMulWad(normPred.toInt256() - normClassProbs[i]).sMulWad(predSum.toInt256());
             // z_new = decay * z_old + delta
             oldZSpaceIndices[i] = DECAY.sMulWad(oldZSpaceIndices[i]) + delta;
         }
