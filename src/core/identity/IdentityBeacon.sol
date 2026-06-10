@@ -45,8 +45,10 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
         if (data.length != 1) revert InvalidDataLength();
         uint256 newIndex = data[0];
 
+        // record the previous index over the elapsed interval before overwriting it
+        _twAvgState.write(uint32(block.timestamp), _index);
+
         _index = newIndex;
-        _twAvgState.write(uint32(block.timestamp), newIndex);
 
         emit IndexUpdated(newIndex);
     }

@@ -17,6 +17,7 @@ contract CompositeBeacon is ICompositeBeacon {
     address private immutable KEEPER;
 
     IBeacon[] private _referenceBeacons;
+    uint256 private _lastIndex;
     TwAvg.State private _twAvgState;
 
     constructor(IBeacon[] memory referenceBeacons_, IComposer composer_, address keeper_) {
@@ -27,8 +28,8 @@ contract CompositeBeacon is ICompositeBeacon {
         COMPOSER = composer_;
         KEEPER = keeper_;
 
-        // perform an index read to ensure no circular dependencies
-        index();
+        // perform an index read to ensure no circular dependencies, and seed the last sampled value
+        _lastIndex = index();
 
         _twAvgState.initialize(uint32(block.timestamp));
     }
@@ -66,9 +67,11 @@ contract CompositeBeacon is ICompositeBeacon {
     function update() external {
         if (msg.sender != KEEPER) revert UnauthorizedUpdate();
 
-        uint256 _index = index();
-        _twAvgState.write(uint32(block.timestamp), _index);
-        emit IndexUpdated(_index);
+        // record the previously sampled index over the elapsed interval, then sample the current value
+        _twAvgState.write(uint32(block.timestamp), _lastIndex);
+        _lastIndex = index();
+
+        emit IndexUpdated(_lastIndex);
     }
 
     /// @inheritdoc ITwAvg
