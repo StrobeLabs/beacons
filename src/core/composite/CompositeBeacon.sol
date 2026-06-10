@@ -50,6 +50,11 @@ contract CompositeBeacon is ICompositeBeacon {
     }
 
     /// @inheritdoc IBeacon
+    /// @dev Reads each reference beacon's `index()` live; it does NOT take an atomic constituent
+    ///      snapshot. Because reference beacons update independently, the composite can transiently
+    ///      reflect a mix of updated and not-yet-updated constituents (front-/back-runnable around a
+    ///      constituent update). Consumers using the composite for value-bearing actions should
+    ///      account for this (e.g. prefer the TWAP via `twAvg`).
     function index() public view returns (uint256) {
         uint256[] memory indices = new uint256[](REFERENCE_BEACON_COUNT);
         for (uint256 i = 0; i < REFERENCE_BEACON_COUNT; i++) {

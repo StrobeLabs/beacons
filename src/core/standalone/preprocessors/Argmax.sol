@@ -8,6 +8,8 @@ import {BasePreprocessor} from "./base/BasePreprocessor.sol";
 /// @title Argmax
 /// @notice A preprocessor that returns the index of the largest element in the measurement array scaled by WAD.
 /// @dev The measurement array should be at least 2 elements long. If the element in 0th index is the largest, reverts.
+/// @dev `measurementScale` is retained only to satisfy the IPreprocessor metadata getter
+///      (`measurementScale()`); argmax is scale-invariant and does not use it in calcPrediction.
 contract Argmax is BasePreprocessor {
     constructor(uint256 measurementScale) BasePreprocessor(measurementScale, 0) {}
 

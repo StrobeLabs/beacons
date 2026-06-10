@@ -16,6 +16,8 @@ contract Unbounded is ITransform {
     error InvalidInitialIndex();
     /// @notice Thrown when index is zero.
     error InvalidIndex();
+    /// @notice Thrown when the z-space index is outside the safe exponentiation range.
+    error ZSpaceOutOfRange();
 
     /// @notice The initial index value.
     uint256 public immutable INITIAL_INDEX;
@@ -28,7 +30,9 @@ contract Unbounded is ITransform {
 
     /// @inheritdoc ITransform
     function toIndex(int256 zSpaceIndex) external view returns (uint256) {
-        zSpaceIndex = zSpaceIndex.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
+        // revert rather than silently saturate: an "unbounded" transform must not freeze the
+        // market-facing index while the base function keeps accumulating latent z-space movement
+        if (zSpaceIndex < EXP_UNDERFLOW || zSpaceIndex > EXP_OVERFLOW) revert ZSpaceOutOfRange();
         // index = initialIndex * e^z
         return INITIAL_INDEX.mulWad(zSpaceIndex.expWad().toUint256());
     }

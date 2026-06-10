@@ -9,6 +9,9 @@ import {BasePreprocessor} from "./base/BasePreprocessor.sol";
 /// @notice A preprocessor that transforms a fixed-point measurement into a binary prediction.
 /// @dev The measurement array should be of length 1 where:
 ///      measurement[0] = P(positive class)
+/// @dev `measurementScale` is retained only to satisfy the IPreprocessor metadata getter
+///      (`measurementScale()`); the threshold comparison is scale-relative and does not use it in
+///      calcPrediction (THRESHOLD and measurement[0] are assumed to share the same scale).
 contract Threshold is BasePreprocessor {
     /// @notice The threshold that determines if a measurement corresponds to a positive or negative prediction.
     /// @dev Should be scaled by `MEASUREMENT_SCALE`.
