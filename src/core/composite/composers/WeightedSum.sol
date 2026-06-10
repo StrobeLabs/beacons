@@ -2,13 +2,11 @@
 pragma solidity 0.8.30;
 
 import {IComposer} from "../../../interfaces/IComposer.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
+import {WAD} from "../../../libraries/Constants.sol";
 
 /// @title WeightedSum
 /// @notice A composer that computes the weighted sum of a set of reference beacon indices.
 contract WeightedSum is IComposer {
-    using FixedPointMathLib for *;
-
     /// @notice Thrown when the length of the weights array is not equal to the length of the indices array.
     error InvalidIndexLength();
 
@@ -27,8 +25,14 @@ contract WeightedSum is IComposer {
     /// @inheritdoc IComposer
     function compose(uint256[] memory indices) external view returns (uint256 index) {
         if (indices.length != WEIGHT_COUNT) revert InvalidIndexLength();
+
+        // accumulate the unscaled numerator and divide once, bounding rounding error to <= 1 wei.
+        // dividing per term (mulWad) would truncate each iteration, accumulating up to WEIGHT_COUNT - 1 wei.
+        // overflow-safe: weights and indices fit in uint256 and Solidity 0.8 reverts on overflow.
+        uint256 numerator;
         for (uint256 i = 0; i < WEIGHT_COUNT; i++) {
-            index += weights[i].mulWad(indices[i]);
+            numerator += weights[i] * indices[i];
         }
+        index = numerator / WAD;
     }
 }

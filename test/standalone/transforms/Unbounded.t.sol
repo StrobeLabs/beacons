@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {Unbounded} from "../../../src/core/standalone/transforms/Unbounded.sol";
-import {EXP_OVERFLOW, EXP_UNDERFLOW} from "../../../src/libraries/Constants.sol";
+import {EXP_OVERFLOW, EXP_UNDERFLOW, WAD} from "../../../src/libraries/Constants.sol";
 import {Test} from "forge-std/Test.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
@@ -28,7 +28,9 @@ contract UnboundedTest is Test {
         initialIndex = bound(initialIndex, 1, MAX_INITIAL_INDEX);
         Unbounded transform = new Unbounded(initialIndex);
 
-        zSpaceIndex = zSpaceIndex.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
+        // stay strictly inside the exp-safe range so the round-tripped z does not land marginally
+        // outside it (toIndex now reverts out of range instead of clamping)
+        zSpaceIndex = bound(zSpaceIndex, EXP_UNDERFLOW + 1e18, EXP_OVERFLOW - 1e18);
         uint256 index = transform.toIndex(zSpaceIndex);
         vm.assume(index >= 10_000);
 
@@ -47,5 +49,24 @@ contract UnboundedTest is Test {
 
         vm.expectRevert(Unbounded.InvalidIndex.selector);
         transform.toZSpace(0);
+    }
+
+    /// @dev L-13: out-of-range z reverts (no silent saturation), and the inclusive bounds are accepted.
+    function test_toIndex_Reverts_AboveExpOverflow() public {
+        Unbounded transform = new Unbounded(WAD);
+        vm.expectRevert(Unbounded.ZSpaceOutOfRange.selector);
+        transform.toIndex(EXP_OVERFLOW + 1);
+    }
+
+    function test_toIndex_Reverts_BelowExpUnderflow() public {
+        Unbounded transform = new Unbounded(WAD);
+        vm.expectRevert(Unbounded.ZSpaceOutOfRange.selector);
+        transform.toIndex(EXP_UNDERFLOW - 1);
+    }
+
+    function test_toIndex_AcceptsInclusiveBounds() public {
+        Unbounded transform = new Unbounded(WAD);
+        transform.toIndex(EXP_OVERFLOW); // no revert at the inclusive boundary
+        transform.toIndex(EXP_UNDERFLOW);
     }
 }
