@@ -62,15 +62,37 @@ contract DiscreteAllocationTest is Test {
         assertEq(result[1], int256(0));
     }
 
-    function test_ZSpaceIndices_RevertsWhenIrrelevantWinsAndNoDecay() public {
+    /// @dev M-14: an irrelevant winner with DECAY == WAD is a true no-op (no revert, z unchanged).
+    function test_ZSpaceIndices_IrrelevantWinner_NoOpWhenNoDecay() public {
         DiscreteAllocation da =
             new DiscreteAllocation(_classProbs(0.8e18, 0.15e18, 0.05e18), SIGMA_BASE, SCALE_FACTOR, NO_DECAY);
 
-        // irrelevant class (index 0) is highest; with DECAY == WAD this must revert
+        // irrelevant class (index 0) is highest
         uint256[] memory prediction = new uint256[](3);
         (prediction[0], prediction[1], prediction[2]) = (0.6e18, 0.3e18, 0.1e18);
 
-        vm.expectRevert(DiscreteAllocation.IrrelevantPrediction.selector);
-        da.zSpaceIndices(new int256[](2), prediction);
+        int256[] memory z = new int256[](2);
+        (z[0], z[1]) = (int256(5e18), int256(-3e18));
+        int256[] memory result = da.zSpaceIndices(z, prediction);
+
+        assertEq(result[0], 5e18);
+        assertEq(result[1], -3e18);
+    }
+
+    /// @dev M-14: an irrelevant winner with DECAY < WAD decays latent state only (no winner bump, no revert).
+    function test_ZSpaceIndices_IrrelevantWinner_DecayOnly() public {
+        DiscreteAllocation da =
+            new DiscreteAllocation(_classProbs(0.8e18, 0.15e18, 0.05e18), SIGMA_BASE, SCALE_FACTOR, 0.5e18);
+
+        uint256[] memory prediction = new uint256[](3);
+        (prediction[0], prediction[1], prediction[2]) = (0.6e18, 0.3e18, 0.1e18);
+
+        int256[] memory z = new int256[](2);
+        (z[0], z[1]) = (int256(8e18), int256(-4e18));
+        int256[] memory result = da.zSpaceIndices(z, prediction);
+
+        // decay 0.5 applied to each, no winner increment
+        assertEq(result[0], 4e18);
+        assertEq(result[1], -2e18);
     }
 }
