@@ -17,6 +17,7 @@ contract CompositeBeacon is ICompositeBeacon {
     address private immutable KEEPER;
 
     IBeacon[] private _referenceBeacons;
+    uint256 private _lastIndex;
     TwAvg.State private _twAvgState;
 
     constructor(IBeacon[] memory referenceBeacons_, IComposer composer_, address keeper_) {
@@ -27,8 +28,8 @@ contract CompositeBeacon is ICompositeBeacon {
         COMPOSER = composer_;
         KEEPER = keeper_;
 
-        // perform an index read to ensure no circular dependencies
-        index();
+        // perform an index read to ensure no circular dependencies, and seed the last sampled value
+        _lastIndex = index();
 
         _twAvgState.initialize(uint32(block.timestamp));
     }
@@ -49,6 +50,11 @@ contract CompositeBeacon is ICompositeBeacon {
     }
 
     /// @inheritdoc IBeacon
+    /// @dev Reads each reference beacon's `index()` live; it does NOT take an atomic constituent
+    ///      snapshot. Because reference beacons update independently, the composite can transiently
+    ///      reflect a mix of updated and not-yet-updated constituents (front-/back-runnable around a
+    ///      constituent update). Consumers using the composite for value-bearing actions should
+    ///      account for this (e.g. prefer the TWAP via `twAvg`).
     function index() public view returns (uint256) {
         uint256[] memory indices = new uint256[](REFERENCE_BEACON_COUNT);
         for (uint256 i = 0; i < REFERENCE_BEACON_COUNT; i++) {
@@ -66,9 +72,11 @@ contract CompositeBeacon is ICompositeBeacon {
     function update() external {
         if (msg.sender != KEEPER) revert UnauthorizedUpdate();
 
-        uint256 _index = index();
-        _twAvgState.write(uint32(block.timestamp), _index);
-        emit IndexUpdated(_index);
+        // record the previously sampled index over the elapsed interval, then sample the current value
+        _twAvgState.write(uint32(block.timestamp), _lastIndex);
+        _lastIndex = index();
+
+        emit IndexUpdated(_lastIndex);
     }
 
     /// @inheritdoc ITwAvg

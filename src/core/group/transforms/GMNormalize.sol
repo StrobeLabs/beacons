@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {IGroupTransform} from "../../../interfaces/IGroupTransform.sol";
-import {EXP_OVERFLOW, EXP_UNDERFLOW, WAD} from "../../../libraries/Constants.sol";
+import {EXP_OVERFLOW, INT_WAD, WAD} from "../../../libraries/Constants.sol";
 import {BaseGroupTransform} from "./base/BaseGroupTransform.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
@@ -36,12 +36,24 @@ contract GMNormalize is BaseGroupTransform {
         }
         int256 zMean = zSum / n.toInt256();
 
+        // center each value around the mean and track the largest magnitude
+        int256 maxAbs;
+        int256[] memory centered = new int256[](n);
         for (uint256 i = 0; i < n; i++) {
-            // centered = z - zMean
-            int256 centered = zSpaceIndices[i] - zMean;
-            centered = centered.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
-            // index = e^centered
-            indices[i] = centered.expWad().toUint256().mulDiv(INDEX_SCALE, WAD);
+            int256 c = zSpaceIndices[i] - zMean;
+            centered[i] = c;
+            int256 a = c >= 0 ? c : -c;
+            if (a > maxAbs) maxAbs = a;
+        }
+
+        // if dispersion exceeds the exp-safe range, scale ALL centered values down proportionally.
+        // scaling preserves the zero-sum of the centered vector, so the geometric mean of the outputs
+        // stays INDEX_SCALE; clamping each value independently would break that invariant.
+        int256 scale = maxAbs > EXP_OVERFLOW ? EXP_OVERFLOW.sDivWad(maxAbs) : INT_WAD;
+
+        for (uint256 i = 0; i < n; i++) {
+            // index = e^(scale * centered)
+            indices[i] = centered[i].sMulWad(scale).expWad().toUint256().mulDiv(INDEX_SCALE, WAD);
         }
 
         return indices;

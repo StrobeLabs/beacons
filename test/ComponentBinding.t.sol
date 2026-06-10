@@ -12,7 +12,7 @@ contract ComponentBindingTest is Test {
     uint256 internal constant WAD = 1e18;
 
     function test_cgbm_Reverts_WhenCallerIsNotAuthorized(uint256 prediction) public {
-        CGBM baseFn = new CGBM(0.1e18, WAD, WAD / 2, WAD / 2, WAD, address(this));
+        CGBM baseFn = new CGBM(0.1e18, WAD, WAD / 2, WAD / 2, WAD, 1e6, address(this));
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
         baseFn.zDelta(bound(prediction, 0, WAD));
@@ -43,7 +43,7 @@ contract ComponentBindingTest is Test {
     function test_bindableComponents_CanBeBoundExactlyOnce() public {
         address caller = makeAddr("caller");
 
-        CGBM cgbm = new CGBM(0.1e18, WAD, WAD / 2, WAD / 2, WAD, address(this));
+        CGBM cgbm = new CGBM(0.1e18, WAD, WAD / 2, WAD / 2, WAD, 1e6, address(this));
         cgbm.bind(caller);
         assertEq(cgbm.authorizedCaller(), caller);
         vm.expectRevert(ICallerBound.AlreadyBound.selector);

@@ -53,7 +53,7 @@ contract BindingIntegrationTest is Test {
     function test_standaloneBeacon_DeployerBindsMutableChildrenAndStillUpdates() public {
         ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
         Identity preprocessor = new Identity(WAD);
-        CGBM baseFn = new CGBM(0.1e18, WAD, WAD, WAD / 2, WAD, address(this));
+        CGBM baseFn = new CGBM(0.1e18, WAD, WAD, WAD / 2, WAD, 1e6, address(this));
         Bounded transform = new Bounded(100, 200, WAD);
         StandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, 150);
 
@@ -65,7 +65,7 @@ contract BindingIntegrationTest is Test {
 
         bytes memory proof;
         bytes memory inputs;
-        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(WAD), 2);
+        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(WAD), 1);
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
@@ -99,7 +99,7 @@ contract BindingIntegrationTest is Test {
 
         bytes memory proof;
         bytes memory inputs;
-        (proof, inputs) = _signedMeasurement(verifier, _groupPrediction(), 3);
+        (proof, inputs) = _signedMeasurement(verifier, _groupPrediction(), 1);
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);

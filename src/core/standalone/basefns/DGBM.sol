@@ -17,10 +17,13 @@ contract DGBM is CallerBound, IBaseFn {
     error InvalidSigmaBase();
     /// @notice Thrown when scalingFactor == 0.
     error InvalidScalingFactor();
-    /// @notice Thrown when decay > WAD.
+    /// @notice Thrown when decay == 0 || decay > WAD.
     error InvalidDecay();
     /// @notice Thrown when positiveRate == 0 || positiveRate >= WAD.
     error InvalidPositiveRate();
+    /// @notice Thrown when the derived SCALED_SIGMA_BASE rounds to zero (dust sigmaBase * scalingFactor),
+    ///         which would make every update return a zero z-space delta.
+    error InvalidScaledSigmaBase();
 
     /// @notice The base volatility scaled by scalingFactor. Scaled by WAD.
     uint256 public immutable SCALED_SIGMA_BASE;
@@ -38,10 +41,13 @@ contract DGBM is CallerBound, IBaseFn {
     {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
-        if (decay > WAD) revert InvalidDecay();
+        // decay == 0 clears prior counts on every update, making the base function inert
+        if (decay == 0 || decay > WAD) revert InvalidDecay();
         if (initialPositiveRate == 0 || initialPositiveRate >= WAD) revert InvalidPositiveRate();
 
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
+        // reject derived dust: a zero SCALED_SIGMA_BASE silently never moves the index
+        if (SCALED_SIGMA_BASE == 0) revert InvalidScaledSigmaBase();
         DECAY = decay;
 
         // derive nUp & nDown from positiveRate = nUp / (nUp + nDown)

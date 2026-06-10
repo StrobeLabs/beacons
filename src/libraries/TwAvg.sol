@@ -248,7 +248,8 @@ library TwAvg {
             cumulativeValAtTimestamp(state, blockTimestamp, blockTimestamp, currentVal);
 
         uint256 delta = cumulativeValEnd - cumulativeValStart;
-        // if cumVal hasn't changed, return the current value; else, calculate and return the average over the window
-        return delta == 0 ? currentVal : delta / (endTimestamp - startTimestamp);
+        // only fall back to the current value when the window collapses to a single instant; otherwise return
+        // the true average. A zero delta over a real span means the tracked value was zero over the window.
+        return startTimestamp == endTimestamp ? currentVal : delta / (endTimestamp - startTimestamp);
     }
 }

@@ -84,10 +84,12 @@ contract StandaloneBeacon is IStandaloneBeacon {
         uint256[] memory measurement = VERIFIER.verify(proof, inputs);
         uint256 prediction = PREPROCESSOR.calcPrediction(measurement);
 
+        // record the previous index over the elapsed interval before overwriting it
+        _twAvgState.write(uint32(block.timestamp), _index);
+
         _zSpaceIndex += BASE_FN.zDelta(prediction);
         _index = TRANSFORM.toIndex(_zSpaceIndex);
 
-        _twAvgState.write(uint32(block.timestamp), _index);
         emit IndexUpdated(_index);
     }
 }

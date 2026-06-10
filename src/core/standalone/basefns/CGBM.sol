@@ -17,10 +17,14 @@ contract CGBM is CallerBound, IBaseFn {
     error InvalidSigmaBase();
     /// @notice Thrown when scalingFactor == 0.
     error InvalidScalingFactor();
-    /// @notice Thrown when decay > 1.
+    /// @notice Thrown when decay == 0 || decay > 1.
     error InvalidDecay();
-    /// @notice Thrown when initialSigmaRatio == 0.
+    /// @notice Thrown when initialSigmaRatio == 0 or its squared variance prior (fSqDown) rounds to zero.
     error InvalidInitialSigmaRatio();
+    /// @notice Thrown when minVariance == 0.
+    error InvalidMinVariance();
+    /// @notice Thrown when the derived SCALED_SIGMA_BASE rounds to zero (dust sigmaBase * scalingFactor).
+    error InvalidScaledSigmaBase();
 
     /// @notice The base volatility. Scaled by WAD.
     uint256 public immutable SCALED_SIGMA_BASE;
@@ -28,6 +32,9 @@ contract CGBM is CallerBound, IBaseFn {
     int256 public immutable ALPHA;
     /// @notice EMA decay factor. Scaled by WAD (cumulative when set to 1).
     uint256 public immutable DECAY;
+    /// @notice Lower bound on the variance factor; floors sigma so a one-sided or all-neutral run of
+    ///         predictions cannot drive the variance to zero and revert. Scaled by WAD.
+    uint256 public immutable MIN_VARIANCE;
 
     /// @notice Decay-adjusted sum of positive magnitudes. Scaled by WAD.
     uint256 public mUp;
@@ -47,21 +54,29 @@ contract CGBM is CallerBound, IBaseFn {
         uint256 alpha,
         uint256 decay,
         uint256 initialSigmaRatio,
+        uint256 minVariance,
         address binder
     ) CallerBound(binder) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
-        if (decay > WAD) revert InvalidDecay();
+        // decay == 0 clears prior state on every update
+        if (decay == 0 || decay > WAD) revert InvalidDecay();
         if (initialSigmaRatio == 0) revert InvalidInitialSigmaRatio();
+        if (minVariance == 0) revert InvalidMinVariance();
 
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
+        // reject derived dust: a zero scaled base sigma can never produce a nonzero return
+        if (SCALED_SIGMA_BASE == 0) revert InvalidScaledSigmaBase();
         ALPHA = alpha.toInt256();
         DECAY = decay;
+        MIN_VARIANCE = minVariance;
 
         mUp = WAD;
         mDown = initialSigmaRatio;
         fSqUp = WAD;
         fSqDown = initialSigmaRatio.mulWad(initialSigmaRatio);
+        // reject a dust initialSigmaRatio whose squared variance prior rounds to zero
+        if (fSqDown == 0) revert InvalidInitialSigmaRatio();
         effectiveN = WAD;
     }
 
@@ -75,8 +90,9 @@ contract CGBM is CallerBound, IBaseFn {
 
         // normalize prediction from [0, 1] -> [-1, 1], then take absolute value (|2 * prediction - 1|)
         uint256 normP = pos ? (2 * prediction - WAD) : (WAD - 2 * prediction);
-        // magnitude = normP^α
-        uint256 m = normP.toInt256().powWad(ALPHA).toUint256();
+        // magnitude = normP^α. normP == 0 at the neutral prediction (HALF_WAD); 0^ALPHA == 0, but
+        // powWad(0) reverts via ln(0), so handle it explicitly as a zero-magnitude (no-signal) sample.
+        uint256 m = normP == 0 ? 0 : normP.toInt256().powWad(ALPHA).toUint256();
 
         // decay mUp and mDown, then add magnitude to the appropriate sum
         mUp = DECAY.mulWad(mUp);
@@ -102,6 +118,9 @@ contract CGBM is CallerBound, IBaseFn {
         // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
         uint256 varianceFactor =
             (oneMinusPHat.mulWad(oneMinusPHat).mulWad(fSqUp) + pHat.mulWad(pHat).mulWad(fSqDown)).divWad(effectiveN);
+
+        // floor the variance so a one-sided or all-neutral run cannot round it to zero and revert divWad below
+        if (varianceFactor < MIN_VARIANCE) varianceFactor = MIN_VARIANCE;
 
         // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
         uint256 sqrtVariance = varianceFactor.sqrtWad();
