@@ -59,7 +59,7 @@ contract BindingIntegrationTest is Test {
 
         bytes memory proof;
         bytes memory inputs;
-        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(WAD), 2);
+        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(WAD), 1);
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
@@ -90,7 +90,7 @@ contract BindingIntegrationTest is Test {
 
         bytes memory proof;
         bytes memory inputs;
-        (proof, inputs) = _signedMeasurement(verifier, _groupPrediction(), 3);
+        (proof, inputs) = _signedMeasurement(verifier, _groupPrediction(), 1);
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);

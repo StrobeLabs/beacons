@@ -12,8 +12,8 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     /// @notice Thrown when the recovered signer does not match the designated signer.
     error InvalidSigner();
 
-    /// @notice Thrown when the signed nonce is not strictly greater than the last accepted nonce.
-    error StaleNonce();
+    /// @notice Thrown when the signed nonce is not exactly the last accepted nonce + 1.
+    error InvalidNonce();
 
     /// @notice The EIP-712 typehash for data that is signed by the signer.
     /// @dev Canonical EIP-712 encodeType (no spaces) so standard `eth_signTypedData` tooling matches.
@@ -22,8 +22,10 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     /// @notice The address authorized to sign measurements.
     address public immutable SIGNER;
 
-    /// @notice The last accepted nonce. Nonces must strictly increase, giving single-use and ordering
-    ///         guarantees for the path-dependent beacons this verifier feeds. Nonces are 1-based.
+    /// @notice The last accepted nonce. Nonces must be exactly sequential (lastNonce + 1), giving
+    ///         single-use, strict ordering, and gap-free path integrity for the path-dependent beacons
+    ///         this verifier feeds. Nonces are 1-based. Requiring +1 (rather than any strictly greater
+    ///         nonce) also avoids a far-future nonce permanently bricking updates.
     uint256 public lastNonce;
 
     constructor(address _signer) {
@@ -37,8 +39,8 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     }
 
     /// @inheritdoc IVerifier
-    /// @dev The proof is the ECDSA signature. Replay/ordering is enforced by requiring a strictly
-    ///      increasing nonce; only signer-authorized messages advance `lastNonce`.
+    /// @dev The proof is the ECDSA signature. Replay/ordering is enforced by requiring an exactly
+    ///      sequential nonce (lastNonce + 1); only signer-authorized messages advance `lastNonce`.
     function verify(bytes calldata proof, bytes calldata inputs) external returns (uint256[] memory measurement) {
         _checkAuthorizedCaller();
 
@@ -49,7 +51,9 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
         address recoveredSigner = ECDSA.recoverCalldata(_digest(measurement, nonce), proof);
         if (recoveredSigner != SIGNER) revert InvalidSigner();
 
-        if (nonce <= lastNonce) revert StaleNonce();
+        // require the next sequential nonce: gives single-use + strict ordering with no gaps, and a
+        // far-future nonce cannot be jumped to (which would otherwise brick all future updates)
+        if (nonce != lastNonce + 1) revert InvalidNonce();
         lastNonce = nonce;
     }
 

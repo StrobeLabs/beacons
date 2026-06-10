@@ -36,19 +36,11 @@ contract ECDSAVerifierTest is Test {
         encodedInputs = abi.encode(measurement, nonce);
     }
 
-    function testFuzz_verify(
-        uint256[] calldata measurement1,
-        uint256[] calldata measurement2,
-        uint256 nonce1,
-        uint256 nonce2
-    ) public {
-        // nonces are 1-based and must strictly increase
-        nonce1 = bound(nonce1, 1, type(uint256).max - 1);
-        nonce2 = bound(nonce2, nonce1 + 1, type(uint256).max);
-
-        assertEq(_verifyWith(verifier, signerPk, measurement1, nonce1), measurement1);
-        assertEq(_verifyWith(verifier, signerPk, measurement2, nonce2), measurement2);
-        assertEq(verifier.lastNonce(), nonce2);
+    function testFuzz_verify(uint256[] calldata measurement1, uint256[] calldata measurement2) public {
+        // nonces are 1-based and must be exactly sequential
+        assertEq(_verifyWith(verifier, signerPk, measurement1, 1), measurement1);
+        assertEq(_verifyWith(verifier, signerPk, measurement2, 2), measurement2);
+        assertEq(verifier.lastNonce(), 2);
     }
 
     function testFuzz_verify_Reverts_InvalidSigner(
@@ -65,38 +57,47 @@ contract ECDSAVerifierTest is Test {
         verifier.verify(abi.encodePacked(r, s, v), abi.encode(measurement, nonce));
     }
 
-    function testFuzz_verify_Reverts_StaleNonceOnReplay(uint256[] calldata measurement, uint256 nonce) public {
-        nonce = bound(nonce, 1, type(uint256).max);
-
-        bytes32 digest = verifier.digest(measurement, nonce);
+    function testFuzz_verify_Reverts_InvalidNonceOnReplay(uint256[] calldata measurement) public {
+        bytes32 digest = verifier.digest(measurement, 1);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
         bytes memory signature = abi.encodePacked(r, s, v);
-        bytes memory encodedInputs = abi.encode(measurement, nonce);
+        bytes memory encodedInputs = abi.encode(measurement, 1);
 
         assertEq(verifier.verify(signature, encodedInputs), measurement);
 
-        // resubmitting the same (signature, nonce) is now stale, not a fresh proof
-        vm.expectRevert(ECDSAVerifier.StaleNonce.selector);
+        // resubmitting the same (signature, nonce) is no longer the next sequential nonce
+        vm.expectRevert(ECDSAVerifier.InvalidNonce.selector);
         verifier.verify(signature, encodedInputs);
     }
 
-    function test_verify_RevertsOnNonIncreasingNonce() public {
+    function test_verify_RevertsOnNonSequentialNonce() public {
         uint256[] memory measurement = _singleValueArray(42);
 
-        _verifyWith(verifier, signerPk, measurement, 5);
+        // accept the first sequential nonce (1), so lastNonce == 1
+        _verifyWith(verifier, signerPk, measurement, 1);
 
-        // a lower nonce is rejected
-        (bytes memory sigLower, bytes memory inputsLower) = _sign(measurement, 3);
-        vm.expectRevert(ECDSAVerifier.StaleNonce.selector);
-        verifier.verify(sigLower, inputsLower);
+        // a repeated nonce (1) is not the next sequential (2)
+        (bytes memory sigRepeat, bytes memory inputsRepeat) = _sign(measurement, 1);
+        vm.expectRevert(ECDSAVerifier.InvalidNonce.selector);
+        verifier.verify(sigRepeat, inputsRepeat);
 
-        // an equal nonce is rejected
-        (bytes memory sigEqual, bytes memory inputsEqual) = _sign(measurement, 5);
-        vm.expectRevert(ECDSAVerifier.StaleNonce.selector);
-        verifier.verify(sigEqual, inputsEqual);
+        // a gap (3 instead of 2) is rejected
+        (bytes memory sigGap, bytes memory inputsGap) = _sign(measurement, 3);
+        vm.expectRevert(ECDSAVerifier.InvalidNonce.selector);
+        verifier.verify(sigGap, inputsGap);
     }
 
-    function test_verify_AcceptsStrictlyIncreasingNonces() public {
+    /// @dev A far-future nonce cannot be jumped to (the engineer's concern: jumping to type(uint256).max
+    /// under a strictly-increasing check would brick all future updates). Sequential nonces prevent it.
+    function test_verify_RevertsOnFarFutureNonce() public {
+        uint256[] memory measurement = _singleValueArray(9);
+        (bytes memory sig, bytes memory inputs) = _sign(measurement, type(uint256).max);
+
+        vm.expectRevert(ECDSAVerifier.InvalidNonce.selector);
+        verifier.verify(sig, inputs);
+    }
+
+    function test_verify_AcceptsSequentialNonces() public {
         uint256[] memory measurement = _singleValueArray(7);
 
         _verifyWith(verifier, signerPk, measurement, 1);
@@ -106,13 +107,11 @@ contract ECDSAVerifierTest is Test {
         assertEq(verifier.lastNonce(), 3);
     }
 
-    function testFuzz_verify_Reverts_CrossContractReuse(uint256[] calldata measurement, uint256 nonce) public {
-        nonce = bound(nonce, 1, type(uint256).max);
-
-        bytes32 digest = verifier.digest(measurement, nonce);
+    function testFuzz_verify_Reverts_CrossContractReuse(uint256[] calldata measurement) public {
+        bytes32 digest = verifier.digest(measurement, 1);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
         bytes memory signature = abi.encodePacked(r, s, v);
-        bytes memory encodedInputs = abi.encode(measurement, nonce);
+        bytes memory encodedInputs = abi.encode(measurement, 1);
 
         assertEq(verifier.verify(signature, encodedInputs), measurement);
 
