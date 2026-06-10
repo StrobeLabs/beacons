@@ -75,7 +75,10 @@ contract DiscreteAllocation is IGroupFn {
     {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
 
-        // find the max prediction value and index
+        // find the max prediction value and index.
+        // Tie semantics (intentional, documented bias): the strict `>` comparison and the index-0
+        // seed mean exact ties deterministically resolve to the lowest-index class. A tie that
+        // includes the irrelevant class (index 0) therefore keeps the irrelevant class (decay-only).
         (uint256 maxVal, uint256 maxIdx) = (prediction[0], 0);
         for (uint256 i = 1; i < NUM_CLASSES; i++) {
             if (prediction[i] > maxVal) {

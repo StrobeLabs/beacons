@@ -22,6 +22,29 @@ contract CGBMTest is Test {
         new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0.9e18, INITIAL_SIGMA_RATIO, 0);
     }
 
+    /// @dev L-01: reject derived-value dust configs that would otherwise be degenerate.
+    function test_Constructor_RevertsOnZeroDecay() public {
+        vm.expectRevert(CGBM.InvalidDecay.selector);
+        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0, INITIAL_SIGMA_RATIO, MIN_VARIANCE);
+    }
+
+    function test_Constructor_RevertsOnDecayAboveWad() public {
+        vm.expectRevert(CGBM.InvalidDecay.selector);
+        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, WAD + 1, INITIAL_SIGMA_RATIO, MIN_VARIANCE);
+    }
+
+    function test_Constructor_RevertsOnDustScaledSigmaBase() public {
+        // sigmaBase * scalingFactor / WAD = 1 * 1 / 1e18 = 0
+        vm.expectRevert(CGBM.InvalidScaledSigmaBase.selector);
+        new CGBM(1, 1, ALPHA, 0.9e18, INITIAL_SIGMA_RATIO, MIN_VARIANCE);
+    }
+
+    function test_Constructor_RevertsOnDustInitialSigmaRatio() public {
+        // initialSigmaRatio^2 / WAD = 1e8 * 1e8 / 1e18 = 0, so the variance prior fSqDown rounds to zero
+        vm.expectRevert(CGBM.InvalidInitialSigmaRatio.selector);
+        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0.9e18, 1e8, MIN_VARIANCE);
+    }
+
     /// @dev M01: the neutral prediction (HALF_WAD) is a valid, zero-magnitude sample, not a revert.
     function test_ZDelta_NeutralPrediction_ReturnsZeroNoRevert() public {
         CGBM cgbm = _newBound(0.9e18);
