@@ -36,8 +36,10 @@ contract Dominance is CallerBound, IGroupFn {
     /// @notice EMA state for each relevant class. Scaled by WAD.
     uint256[] public ema;
 
-    /// @dev alpha, decay, initialEMA are scaled by WAD.
-    constructor(uint256 numClasses, uint256 alpha, uint256 decay, uint256[] memory initialEma) {
+    /// @dev alpha, decay, initialEMA are scaled by WAD. `binder` is the only address allowed to call bind().
+    constructor(uint256 numClasses, uint256 alpha, uint256 decay, uint256[] memory initialEma, address binder)
+        CallerBound(binder)
+    {
         if (numClasses < 2) revert InvalidNumClasses();
         if (alpha == 0) revert InvalidAlpha();
         if (decay > WAD) revert InvalidDecay();

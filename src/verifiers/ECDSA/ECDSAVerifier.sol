@@ -25,7 +25,8 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     /// @notice A mapping of used proofs to prevent replay attacks.
     mapping(bytes32 => bool) public usedProofs;
 
-    constructor(address _signer) {
+    /// @dev `binder` is the only address allowed to call bind().
+    constructor(address _signer, address binder) CallerBound(binder) {
         SIGNER = _signer;
     }
 

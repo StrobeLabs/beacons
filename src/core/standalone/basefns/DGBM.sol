@@ -32,8 +32,10 @@ contract DGBM is CallerBound, IBaseFn {
     /// @notice Decay-adjusted negative classification count. Scaled by WAD.
     uint256 public nDown;
 
-    /// @dev All parameters are scaled by WAD.
-    constructor(uint256 sigmaBase, uint256 scalingFactor, uint256 decay, uint256 initialPositiveRate) {
+    /// @dev All scalar parameters are scaled by WAD. `binder` is the only address allowed to call bind().
+    constructor(uint256 sigmaBase, uint256 scalingFactor, uint256 decay, uint256 initialPositiveRate, address binder)
+        CallerBound(binder)
+    {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
         if (decay > WAD) revert InvalidDecay();

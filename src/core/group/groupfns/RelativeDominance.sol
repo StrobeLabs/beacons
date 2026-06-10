@@ -46,15 +46,17 @@ contract RelativeDominance is CallerBound, IGroupFn {
     /// @notice Slow EMA state for each relevant class. Scaled by WAD.
     uint256[] public mSlow;
 
-    /// @dev alpha, decayFast, decaySlow, initialMFast, initialMSlow are scaled by WAD.
+    /// @dev alpha, decayFast, decaySlow, initialMFast, initialMSlow are scaled by WAD. `binder` is the only
+    ///      address allowed to call bind().
     constructor(
         uint256 numClasses,
         uint256 alpha,
         uint256 decayFast,
         uint256 decaySlow,
         uint256[] memory initialMFast,
-        uint256[] memory initialMSlow
-    ) {
+        uint256[] memory initialMSlow,
+        address binder
+    ) CallerBound(binder) {
         if (numClasses < 2) revert InvalidNumClasses();
         if (alpha == 0) revert InvalidAlpha();
         if (decayFast > WAD) revert InvalidDecayFast();

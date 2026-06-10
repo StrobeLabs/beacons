@@ -29,10 +29,13 @@ contract BindingIntegrationTest is Test {
         attacker = makeAddr("attacker");
     }
 
-    function test_identityBeacon_BindsVerifierAndRejectsDirectVerifierCalls() public {
-        ECDSAVerifier verifier = new ECDSAVerifier(signer);
+    function test_identityBeacon_DeployerBindsVerifierAndRejectsDirectVerifierCalls() public {
+        ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
         IdentityBeacon beacon = new IdentityBeacon(verifier, 100);
 
+        // the parent no longer auto-binds; the deployer (this test, the binder) binds explicitly
+        assertEq(verifier.authorizedCaller(), address(0));
+        verifier.bind(address(beacon));
         assertEq(verifier.authorizedCaller(), address(beacon));
 
         bytes memory proof;
@@ -47,13 +50,16 @@ contract BindingIntegrationTest is Test {
         assertEq(beacon.index(), 123);
     }
 
-    function test_standaloneBeacon_BindsMutableChildrenAndStillUpdates() public {
-        ECDSAVerifier verifier = new ECDSAVerifier(signer);
+    function test_standaloneBeacon_DeployerBindsMutableChildrenAndStillUpdates() public {
+        ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
         Identity preprocessor = new Identity(WAD);
-        CGBM baseFn = new CGBM(0.1e18, WAD, WAD, WAD / 2, WAD);
+        CGBM baseFn = new CGBM(0.1e18, WAD, WAD, WAD / 2, WAD, address(this));
         Bounded transform = new Bounded(100, 200, WAD);
         StandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, 150);
 
+        // the deployer (this test, the binder of both CallerBound children) binds them to the beacon
+        verifier.bind(address(beacon));
+        baseFn.bind(address(beacon));
         assertEq(verifier.authorizedCaller(), address(beacon));
         assertEq(baseFn.authorizedCaller(), address(beacon));
 
@@ -73,9 +79,9 @@ contract BindingIntegrationTest is Test {
         assertGt(beacon.index(), 150);
     }
 
-    function test_groupManager_BindsMutableChildrenAndStillUpdatesMembers() public {
-        ECDSAVerifier verifier = new ECDSAVerifier(signer);
-        Dominance groupFn = new Dominance(3, 0.1e18, WAD / 2, _groupInitialEma());
+    function test_groupManager_DeployerBindsMutableChildrenAndStillUpdatesMembers() public {
+        ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
+        Dominance groupFn = new Dominance(3, 0.1e18, WAD / 2, _groupInitialEma(), address(this));
         GMNormalize groupTransform = new GMNormalize(WAD);
 
         uint256[] memory initialIndices = new uint256[](2);
@@ -85,6 +91,9 @@ contract BindingIntegrationTest is Test {
         int256[] memory initialZs = new int256[](2);
         GroupManager groupManager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
 
+        // the deployer (this test, the binder of both CallerBound children) binds them to the manager
+        verifier.bind(address(groupManager));
+        groupFn.bind(address(groupManager));
         assertEq(verifier.authorizedCaller(), address(groupManager));
         assertEq(groupFn.authorizedCaller(), address(groupManager));
 

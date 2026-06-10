@@ -37,10 +37,14 @@ contract LBCGBMFactory {
         uint256 steepness,
         uint256 initialIndex
     ) external returns (StandaloneBeacon) {
-        ECDSAVerifier verifier = new ECDSAVerifier(signer);
+        // this factory is the binder for the CallerBound components, so it binds them to the beacon atomically
+        ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
         Identity preprocessor = new Identity(measurementScale);
-        CGBM baseFn = new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio);
+        CGBM baseFn = new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio, address(this));
         Bounded transform = new Bounded(minIndex, maxIndex, steepness);
-        return new StandaloneBeacon(verifier, preprocessor, baseFn, transform, initialIndex);
+        StandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, initialIndex);
+        verifier.bind(address(beacon));
+        baseFn.bind(address(beacon));
+        return beacon;
     }
 }
