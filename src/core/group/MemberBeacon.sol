@@ -49,8 +49,10 @@ contract MemberBeacon is IMemberBeacon {
     function update(uint256 nextIndex) external {
         if (msg.sender != address(GROUP_MANAGER)) revert UnauthorizedUpdate();
 
+        // record the previous index over the elapsed interval before overwriting it
+        _twAvgState.write(uint32(block.timestamp), _index);
+
         _index = nextIndex;
-        _twAvgState.write(uint32(block.timestamp), nextIndex);
 
         emit IndexUpdated(nextIndex);
     }
