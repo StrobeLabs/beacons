@@ -5,7 +5,6 @@ import {CallerBound} from "../../core/base/CallerBound.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
 import {ECDSA} from "@solady/src/utils/ECDSA.sol";
 import {EIP712} from "@solady/src/utils/EIP712.sol";
-import {EfficientHashLib} from "@solady/src/utils/EfficientHashLib.sol";
 
 /// @title ECDSAVerifier
 /// @notice A verifier that checks if a measurement was signed by a designated signer.
@@ -13,17 +12,21 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     /// @notice Thrown when the recovered signer does not match the designated signer.
     error InvalidSigner();
 
-    /// @notice Thrown when a proof has already been used to update the index.
-    error ProofReplay();
+    /// @notice Thrown when the signed nonce is not exactly the last accepted nonce + 1.
+    error InvalidNonce();
 
     /// @notice The EIP-712 typehash for data that is signed by the signer.
-    bytes32 public constant MEASUREMENT_TYPEHASH = keccak256("Measurement(uint256[] measurement, uint256 nonce)");
+    /// @dev Canonical EIP-712 encodeType (no spaces) so standard `eth_signTypedData` tooling matches.
+    bytes32 public constant MEASUREMENT_TYPEHASH = keccak256("Measurement(uint256[] measurement,uint256 nonce)");
 
     /// @notice The address authorized to sign measurements.
     address public immutable SIGNER;
 
-    /// @notice A mapping of used proofs to prevent replay attacks.
-    mapping(bytes32 => bool) public usedProofs;
+    /// @notice The last accepted nonce. Nonces must be exactly sequential (lastNonce + 1), giving
+    ///         single-use, strict ordering, and gap-free path integrity for the path-dependent beacons
+    ///         this verifier feeds. Nonces are 1-based. Requiring +1 (rather than any strictly greater
+    ///         nonce) also avoids a far-future nonce permanently bricking updates.
+    uint256 public lastNonce;
 
     constructor(address _signer) {
         SIGNER = _signer;
@@ -36,21 +39,22 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     }
 
     /// @inheritdoc IVerifier
-    /// @dev The proof is the ECDSA signature
+    /// @dev The proof is the ECDSA signature. Replay/ordering is enforced by requiring an exactly
+    ///      sequential nonce (lastNonce + 1); only signer-authorized messages advance `lastNonce`.
     function verify(bytes calldata proof, bytes calldata inputs) external returns (uint256[] memory measurement) {
         _checkAuthorizedCaller();
 
-        bytes32 proofHash = ECDSA.canonicalHashCalldata(proof);
-        if (usedProofs[proofHash]) revert ProofReplay();
-        usedProofs[proofHash] = true;
-
         uint256 nonce;
         (measurement, nonce) = abi.decode(inputs, (uint256[], uint256));
-        bytes32 _digest = _hashTypedData(EfficientHashLib.hash(abi.encode(MEASUREMENT_TYPEHASH, measurement, nonce)));
 
         // this will revert if the signature is invalid
-        address recoveredSigner = ECDSA.recoverCalldata(_digest, proof);
+        address recoveredSigner = ECDSA.recoverCalldata(_digest(measurement, nonce), proof);
         if (recoveredSigner != SIGNER) revert InvalidSigner();
+
+        // require the next sequential nonce: gives single-use + strict ordering with no gaps, and a
+        // far-future nonce cannot be jumped to (which would otherwise brick all future updates)
+        if (nonce != lastNonce + 1) revert InvalidNonce();
+        lastNonce = nonce;
     }
 
     /// @notice Returns the EIP-712 domain separator.
@@ -61,8 +65,17 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
 
     /// @notice Returns the EIP-712 digest for a given measurement.
     /// @param measurement The measurement to generate the digest for.
+    /// @param nonce The nonce signed alongside the measurement.
     /// @return The EIP-712 digest.
     function digest(uint256[] calldata measurement, uint256 nonce) external view returns (bytes32) {
-        return _hashTypedData(EfficientHashLib.hash(abi.encode(MEASUREMENT_TYPEHASH, measurement, nonce)));
+        return _digest(measurement, nonce);
+    }
+
+    /// @dev Computes the EIP-712 digest, hashing the `uint256[] measurement` field per EIP-712 array
+    ///      rules (keccak256 of the tightly packed elements) so standard signing tooling matches.
+    function _digest(uint256[] memory measurement, uint256 nonce) private view returns (bytes32) {
+        bytes32 structHash =
+            keccak256(abi.encode(MEASUREMENT_TYPEHASH, keccak256(abi.encodePacked(measurement)), nonce));
+        return _hashTypedData(structHash);
     }
 }
