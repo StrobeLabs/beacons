@@ -17,12 +17,14 @@ contract CGBM is CallerBound, IBaseFn {
     error InvalidSigmaBase();
     /// @notice Thrown when scalingFactor == 0.
     error InvalidScalingFactor();
-    /// @notice Thrown when decay > 1.
+    /// @notice Thrown when decay == 0 || decay > 1.
     error InvalidDecay();
-    /// @notice Thrown when initialSigmaRatio == 0.
+    /// @notice Thrown when initialSigmaRatio == 0 or its squared variance prior (fSqDown) rounds to zero.
     error InvalidInitialSigmaRatio();
     /// @notice Thrown when minVariance == 0.
     error InvalidMinVariance();
+    /// @notice Thrown when the derived SCALED_SIGMA_BASE rounds to zero (dust sigmaBase * scalingFactor).
+    error InvalidScaledSigmaBase();
 
     /// @notice The base volatility. Scaled by WAD.
     uint256 public immutable SCALED_SIGMA_BASE;
@@ -56,11 +58,14 @@ contract CGBM is CallerBound, IBaseFn {
     ) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
-        if (decay > WAD) revert InvalidDecay();
+        // decay == 0 clears prior state on every update
+        if (decay == 0 || decay > WAD) revert InvalidDecay();
         if (initialSigmaRatio == 0) revert InvalidInitialSigmaRatio();
         if (minVariance == 0) revert InvalidMinVariance();
 
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
+        // reject derived dust: a zero scaled base sigma can never produce a nonzero return
+        if (SCALED_SIGMA_BASE == 0) revert InvalidScaledSigmaBase();
         ALPHA = alpha.toInt256();
         DECAY = decay;
         MIN_VARIANCE = minVariance;
@@ -69,6 +74,8 @@ contract CGBM is CallerBound, IBaseFn {
         mDown = initialSigmaRatio;
         fSqUp = WAD;
         fSqDown = initialSigmaRatio.mulWad(initialSigmaRatio);
+        // reject a dust initialSigmaRatio whose squared variance prior rounds to zero
+        if (fSqDown == 0) revert InvalidInitialSigmaRatio();
         effectiveN = WAD;
     }
 
