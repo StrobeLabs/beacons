@@ -13,7 +13,8 @@ contract CGBMFactory {
     /// @param decay The decay parameter.
     /// @param initialSigmaRatio The initial sigma ratio.
     /// @param minVariance The lower bound on the variance factor.
-    /// @return baseFn The newly created CGBM instance.
+    /// @return baseFn The newly created CGBM instance, bindable by the caller.
+    /// @dev The caller (msg.sender) becomes the component's binder and must bind it to its parent.
     function createBaseFn(
         uint256 sigmaBase,
         uint256 scalingFactor,
@@ -22,6 +23,6 @@ contract CGBMFactory {
         uint256 initialSigmaRatio,
         uint256 minVariance
     ) external returns (CGBM) {
-        return new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio, minVariance);
+        return new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio, minVariance, msg.sender);
     }
 }

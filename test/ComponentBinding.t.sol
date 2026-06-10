@@ -12,28 +12,29 @@ contract ComponentBindingTest is Test {
     uint256 internal constant WAD = 1e18;
 
     function test_cgbm_Reverts_WhenCallerIsNotAuthorized(uint256 prediction) public {
-        CGBM baseFn = new CGBM(0.1e18, WAD, WAD / 2, WAD / 2, WAD, 1e6);
+        CGBM baseFn = new CGBM(0.1e18, WAD, WAD / 2, WAD / 2, WAD, 1e6, address(this));
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
         baseFn.zDelta(bound(prediction, 0, WAD));
     }
 
     function test_dgbm_Reverts_WhenCallerIsNotAuthorized(bool positive) public {
-        DGBM baseFn = new DGBM(0.1e18, WAD, WAD / 2, WAD / 2);
+        DGBM baseFn = new DGBM(0.1e18, WAD, WAD / 2, WAD / 2, address(this));
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
         baseFn.zDelta(positive ? WAD : 0);
     }
 
     function test_dominance_Reverts_WhenCallerIsNotAuthorized() public {
-        Dominance groupFn = new Dominance(3, 0.1e18, WAD / 2, _initialEma());
+        Dominance groupFn = new Dominance(3, 0.1e18, WAD / 2, _initialEma(), address(this));
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
         groupFn.zSpaceIndices(_oldZs(), _prediction());
     }
 
     function test_relativeDominance_Reverts_WhenCallerIsNotAuthorized() public {
-        RelativeDominance groupFn = new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, _initialEma(), _initialEma());
+        RelativeDominance groupFn =
+            new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, _initialEma(), _initialEma(), address(this));
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
         groupFn.zSpaceIndices(_oldZs(), _prediction());
@@ -42,26 +43,26 @@ contract ComponentBindingTest is Test {
     function test_bindableComponents_CanBeBoundExactlyOnce() public {
         address caller = makeAddr("caller");
 
-        CGBM cgbm = new CGBM(0.1e18, WAD, WAD / 2, WAD / 2, WAD, 1e6);
+        CGBM cgbm = new CGBM(0.1e18, WAD, WAD / 2, WAD / 2, WAD, 1e6, address(this));
         cgbm.bind(caller);
         assertEq(cgbm.authorizedCaller(), caller);
         vm.expectRevert(ICallerBound.AlreadyBound.selector);
         cgbm.bind(address(this));
 
-        DGBM dgbm = new DGBM(0.1e18, WAD, WAD / 2, WAD / 2);
+        DGBM dgbm = new DGBM(0.1e18, WAD, WAD / 2, WAD / 2, address(this));
         dgbm.bind(caller);
         assertEq(dgbm.authorizedCaller(), caller);
         vm.expectRevert(ICallerBound.AlreadyBound.selector);
         dgbm.bind(address(this));
 
-        Dominance dominance = new Dominance(3, 0.1e18, WAD / 2, _initialEma());
+        Dominance dominance = new Dominance(3, 0.1e18, WAD / 2, _initialEma(), address(this));
         dominance.bind(caller);
         assertEq(dominance.authorizedCaller(), caller);
         vm.expectRevert(ICallerBound.AlreadyBound.selector);
         dominance.bind(address(this));
 
         RelativeDominance relativeDominance =
-            new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, _initialEma(), _initialEma());
+            new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, _initialEma(), _initialEma(), address(this));
         relativeDominance.bind(caller);
         assertEq(relativeDominance.authorizedCaller(), caller);
         vm.expectRevert(ICallerBound.AlreadyBound.selector);

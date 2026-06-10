@@ -12,7 +12,7 @@ contract ECDSAVerifierTest is Test {
 
     function setUp() public {
         (signer, signerPk) = makeAddrAndKey("signer");
-        verifier = new ECDSAVerifier(signer);
+        verifier = new ECDSAVerifier(signer, address(this));
         verifier.bind(address(this));
     }
 
@@ -116,7 +116,7 @@ contract ECDSAVerifierTest is Test {
         assertEq(verifier.verify(signature, encodedInputs), measurement);
 
         // a signature over this verifier's domain does not validate on another instance (different domain)
-        ECDSAVerifier duplicateVerifier = new ECDSAVerifier(signer);
+        ECDSAVerifier duplicateVerifier = new ECDSAVerifier(signer, address(this));
         duplicateVerifier.bind(address(this));
 
         vm.expectRevert(ECDSAVerifier.InvalidSigner.selector);
@@ -133,7 +133,7 @@ contract ECDSAVerifierTest is Test {
     }
 
     function test_verify_Reverts_WhenCallerIsNotAuthorized(uint256[] calldata measurement, uint256 nonce) public {
-        ECDSAVerifier unboundVerifier = new ECDSAVerifier(signer);
+        ECDSAVerifier unboundVerifier = new ECDSAVerifier(signer, address(this));
 
         bytes32 digest = unboundVerifier.digest(measurement, nonce);
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);

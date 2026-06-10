@@ -47,15 +47,16 @@ contract CGBM is CallerBound, IBaseFn {
     /// @notice Decay-adjusted sample size for variance calculation. Scaled by WAD.
     uint256 public effectiveN;
 
-    /// @dev All parameters are scaled by WAD.
+    /// @dev All scalar parameters are scaled by WAD. `binder` is the only address allowed to call bind().
     constructor(
         uint256 sigmaBase,
         uint256 scalingFactor,
         uint256 alpha,
         uint256 decay,
         uint256 initialSigmaRatio,
-        uint256 minVariance
-    ) {
+        uint256 minVariance,
+        address binder
+    ) CallerBound(binder) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
         // decay == 0 clears prior state on every update

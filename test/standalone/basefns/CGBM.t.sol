@@ -13,36 +13,36 @@ contract CGBMTest is Test {
     uint256 internal constant MIN_VARIANCE = 1e6;
 
     function _newBound(uint256 decay) internal returns (CGBM cgbm) {
-        cgbm = new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, decay, INITIAL_SIGMA_RATIO, MIN_VARIANCE);
+        cgbm = new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, decay, INITIAL_SIGMA_RATIO, MIN_VARIANCE, address(this));
         cgbm.bind(address(this));
     }
 
     function test_Constructor_RevertsOnZeroMinVariance() public {
         vm.expectRevert(CGBM.InvalidMinVariance.selector);
-        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0.9e18, INITIAL_SIGMA_RATIO, 0);
+        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0.9e18, INITIAL_SIGMA_RATIO, 0, address(this));
     }
 
     /// @dev L-01: reject derived-value dust configs that would otherwise be degenerate.
     function test_Constructor_RevertsOnZeroDecay() public {
         vm.expectRevert(CGBM.InvalidDecay.selector);
-        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0, INITIAL_SIGMA_RATIO, MIN_VARIANCE);
+        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0, INITIAL_SIGMA_RATIO, MIN_VARIANCE, address(this));
     }
 
     function test_Constructor_RevertsOnDecayAboveWad() public {
         vm.expectRevert(CGBM.InvalidDecay.selector);
-        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, WAD + 1, INITIAL_SIGMA_RATIO, MIN_VARIANCE);
+        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, WAD + 1, INITIAL_SIGMA_RATIO, MIN_VARIANCE, address(this));
     }
 
     function test_Constructor_RevertsOnDustScaledSigmaBase() public {
         // sigmaBase * scalingFactor / WAD = 1 * 1 / 1e18 = 0
         vm.expectRevert(CGBM.InvalidScaledSigmaBase.selector);
-        new CGBM(1, 1, ALPHA, 0.9e18, INITIAL_SIGMA_RATIO, MIN_VARIANCE);
+        new CGBM(1, 1, ALPHA, 0.9e18, INITIAL_SIGMA_RATIO, MIN_VARIANCE, address(this));
     }
 
     function test_Constructor_RevertsOnDustInitialSigmaRatio() public {
         // initialSigmaRatio^2 / WAD = 1e8 * 1e8 / 1e18 = 0, so the variance prior fSqDown rounds to zero
         vm.expectRevert(CGBM.InvalidInitialSigmaRatio.selector);
-        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0.9e18, 1e8, MIN_VARIANCE);
+        new CGBM(SIGMA_BASE, SCALING_FACTOR, ALPHA, 0.9e18, 1e8, MIN_VARIANCE, address(this));
     }
 
     /// @dev M01: the neutral prediction (HALF_WAD) is a valid, zero-magnitude sample, not a revert.

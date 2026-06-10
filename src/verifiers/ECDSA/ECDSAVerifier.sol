@@ -28,7 +28,8 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     ///         nonce) also avoids a far-future nonce permanently bricking updates.
     uint256 public lastNonce;
 
-    constructor(address _signer) {
+    /// @dev `binder` is the only address allowed to call bind().
+    constructor(address _signer, address binder) CallerBound(binder) {
         SIGNER = _signer;
     }
 

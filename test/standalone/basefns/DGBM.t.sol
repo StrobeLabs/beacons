@@ -11,17 +11,17 @@ import {Test} from "forge-std/Test.sol";
 contract DGBMTest is Test {
     function test_Constructor_RevertsOnZeroDecay() public {
         vm.expectRevert(DGBM.InvalidDecay.selector);
-        new DGBM(0.1e18, WAD, 0, WAD / 2);
+        new DGBM(0.1e18, WAD, 0, WAD / 2, address(this));
     }
 
     function test_Constructor_RevertsOnDustScaledSigmaBase() public {
         // sigmaBase * scalingFactor / WAD = 1 * 1 / 1e18 = 0
         vm.expectRevert(DGBM.InvalidScaledSigmaBase.selector);
-        new DGBM(1, 1, WAD / 2, WAD / 2);
+        new DGBM(1, 1, WAD / 2, WAD / 2, address(this));
     }
 
     function test_Constructor_AcceptsValidConfig() public {
-        DGBM dgbm = new DGBM(0.1e18, WAD, WAD / 2, WAD / 2);
+        DGBM dgbm = new DGBM(0.1e18, WAD, WAD / 2, WAD / 2, address(this));
         assertGt(dgbm.SCALED_SIGMA_BASE(), 0);
         assertEq(dgbm.DECAY(), WAD / 2);
     }

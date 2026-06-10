@@ -6,6 +6,7 @@ import {DGBM} from "../src/core/standalone/basefns/DGBM.sol";
 import {Threshold} from "../src/core/standalone/preprocessors/Threshold.sol";
 import {Bounded} from "../src/core/standalone/transforms/Bounded.sol";
 import {IBaseFn} from "../src/interfaces/IBaseFn.sol";
+import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
 import {IPreprocessor} from "../src/interfaces/IPreprocessor.sol";
 import {IStandaloneBeacon} from "../src/interfaces/IStandaloneBeacon.sol";
 import {ITransform} from "../src/interfaces/ITransform.sol";
@@ -41,11 +42,14 @@ contract BinaryDGBMBounded is Script, Test {
     function run() public {
         (signer, signerPk) = makeAddrAndKey("signer");
 
-        IVerifier verifier = new ECDSAVerifier(signer);
+        IVerifier verifier = new ECDSAVerifier(signer, address(this));
         IPreprocessor preprocessor = new Threshold(MEASUREMENT_SCALE, THRESHOLD);
-        IBaseFn baseFn = new DGBM(SIGMA_BASE, DECAY, SCALING_FACTOR, INITIAL_POSITIVE_RATE);
+        IBaseFn baseFn = new DGBM(SIGMA_BASE, DECAY, SCALING_FACTOR, INITIAL_POSITIVE_RATE, address(this));
         ITransform transform = new Bounded(MIN_INDEX, MAX_INDEX, STEEPNESS);
         IStandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, INITIAL_INDEX);
+        // this script is the binder for the CallerBound components; bind them to the beacon
+        ICallerBound(address(verifier)).bind(address(beacon));
+        ICallerBound(address(baseFn)).bind(address(beacon));
 
         for (uint256 i = 0; i < UPDATE_COUNT; i++) {
             uint256[] memory measurement = new uint256[](1);

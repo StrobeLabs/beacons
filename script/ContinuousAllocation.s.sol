@@ -4,6 +4,7 @@ pragma solidity 0.8.30;
 import {GroupManager} from "../src/core/group/GroupManager.sol";
 import {ContinuousAllocation} from "../src/core/group/groupfns/ContinuousAllocation.sol";
 import {Softmax} from "../src/core/group/transforms/Softmax.sol";
+import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
 import {IGroupFn} from "../src/interfaces/IGroupFn.sol";
 import {IGroupManager} from "../src/interfaces/IGroupManager.sol";
 import {IGroupTransform} from "../src/interfaces/IGroupTransform.sol";
@@ -45,7 +46,7 @@ contract ContinuousAllocationScript is Script, Test {
         // Adjust last to ensure sum == WAD
         classProbs[NUM_CLASSES - 1] = WAD - (WAD / NUM_CLASSES) * (NUM_CLASSES - 1);
 
-        IVerifier verifier = new ECDSAVerifier(signer);
+        IVerifier verifier = new ECDSAVerifier(signer, address(this));
         IGroupFn groupFn = new ContinuousAllocation(classProbs, SIGMA_BASE, SCALE_FACTOR, DECAY);
         IGroupTransform groupTransform = new Softmax(STEEPNESS, INDEX_SCALE);
 
@@ -56,6 +57,8 @@ contract ContinuousAllocationScript is Script, Test {
         }
 
         IGroupManager manager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
+        // only the verifier is CallerBound here; bind it to the manager (this script is its binder)
+        ICallerBound(address(verifier)).bind(address(manager));
         IMemberBeacon[] memory beacons = manager.memberBeacons();
 
         for (uint256 i = 0; i < UPDATE_COUNT; i++) {

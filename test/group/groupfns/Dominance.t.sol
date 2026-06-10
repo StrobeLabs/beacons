@@ -18,7 +18,7 @@ contract DominanceTest is Test {
     }
 
     function _newBound() internal returns (Dominance dom) {
-        dom = new Dominance(3, ALPHA, DECAY, _zeros2());
+        dom = new Dominance(3, ALPHA, DECAY, _zeros2(), address(this));
         dom.bind(address(this));
     }
 
@@ -43,7 +43,7 @@ contract DominanceTest is Test {
     }
 
     function test_ZSpaceIndices_RevertsWhenCallerUnauthorized() public {
-        Dominance dom = new Dominance(3, ALPHA, DECAY, _zeros2());
+        Dominance dom = new Dominance(3, ALPHA, DECAY, _zeros2(), address(this));
         // not bound to this test contract
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);

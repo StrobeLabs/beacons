@@ -17,7 +17,7 @@ contract RelativeDominanceTest is Test {
     }
 
     function _newBound() internal returns (RelativeDominance rd) {
-        rd = new RelativeDominance(3, ALPHA, DECAY_FAST, DECAY_SLOW, _zeros2(), _zeros2());
+        rd = new RelativeDominance(3, ALPHA, DECAY_FAST, DECAY_SLOW, _zeros2(), _zeros2(), address(this));
         rd.bind(address(this));
     }
 
@@ -40,7 +40,8 @@ contract RelativeDominanceTest is Test {
     }
 
     function test_ZSpaceIndices_RevertsWhenCallerUnauthorized() public {
-        RelativeDominance rd = new RelativeDominance(3, ALPHA, DECAY_FAST, DECAY_SLOW, _zeros2(), _zeros2());
+        RelativeDominance rd =
+            new RelativeDominance(3, ALPHA, DECAY_FAST, DECAY_SLOW, _zeros2(), _zeros2(), address(this));
         // not bound to this test contract
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);

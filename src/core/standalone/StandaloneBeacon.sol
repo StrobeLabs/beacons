@@ -9,7 +9,6 @@ import {IStandaloneBeacon} from "../../interfaces/IStandaloneBeacon.sol";
 import {ITransform} from "../../interfaces/ITransform.sol";
 import {ITwAvg} from "../../interfaces/ITwAvg.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
-import {BindingLib} from "../../libraries/BindingLib.sol";
 import {TwAvg} from "../../libraries/TwAvg.sol";
 
 /// @title StandaloneBeacon
@@ -41,9 +40,8 @@ contract StandaloneBeacon is IStandaloneBeacon {
         _index = _initialIndex;
 
         _twAvgState.initialize(uint32(block.timestamp));
-
-        BindingLib.bindComponent(address(_verifier));
-        BindingLib.bindComponent(address(_baseFn));
+        // the verifier and base function are CallerBound; the deployer (their binder) must bind them to
+        // this beacon after construction before update() can be called.
     }
 
     /// @inheritdoc IProofUpdatable
