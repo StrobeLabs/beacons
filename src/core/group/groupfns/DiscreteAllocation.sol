@@ -24,8 +24,6 @@ contract DiscreteAllocation is IGroupFn {
     error InvalidSigmaBase();
     /// @notice Thrown when scaleFactor == 0.
     error InvalidScaleFactor();
-    /// @notice Thrown when the irrelevant class has the highest prediction value.
-    error IrrelevantPrediction();
     /// @notice Thrown when decay is zero or greater than WAD.
     error InvalidDecay();
 
@@ -77,7 +75,10 @@ contract DiscreteAllocation is IGroupFn {
     {
         if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
 
-        // find the max prediction value and index
+        // find the max prediction value and index.
+        // Tie semantics (intentional, documented bias): the strict `>` comparison and the index-0
+        // seed mean exact ties deterministically resolve to the lowest-index class. A tie that
+        // includes the irrelevant class (index 0) therefore keeps the irrelevant class (decay-only).
         (uint256 maxVal, uint256 maxIdx) = (prediction[0], 0);
         for (uint256 i = 1; i < NUM_CLASSES; i++) {
             if (prediction[i] > maxVal) {
@@ -93,11 +94,9 @@ contract DiscreteAllocation is IGroupFn {
             }
         }
 
-        if (maxIdx == 0) {
-            // when the irrelevant class is the winner, and decay == 1, revert since nothing changes
-            if (DECAY == INT_WAD) revert IrrelevantPrediction();
-        } else {
-            // otherwise, update the z of the winner
+        // an irrelevant winner (maxIdx == 0) carries no allocation signal: decay-only, never revert.
+        // only bump the winner's z when a relevant class wins (a true no-op when DECAY == WAD).
+        if (maxIdx != 0) {
             uint256 winner = maxIdx - 1;
             oldZSpaceIndices[winner] += updateMagnitudes[winner].toInt256();
         }
