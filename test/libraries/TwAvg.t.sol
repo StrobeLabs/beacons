@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {TwAvg} from "../../src/libraries/TwAvg.sol";
+import {MAX_TRACKED_VAL, TwAvg} from "../../src/libraries/TwAvg.sol";
 import {Test} from "forge-std/Test.sol";
 
 /// @notice H-01: time-weighted averages must reflect the value that was active during each interval,
@@ -56,6 +56,24 @@ contract TwAvgTest is Test {
         h.initialize(0);
         // no writes; the current value 500 is treated as held since initialization
         assertEq(h.twAvg(1 days, 1 days, 500), 500);
+    }
+
+    /// @dev A value above MAX_TRACKED_VAL could be accepted while little time has passed and then
+    ///      permanently stick the write path once cumulative + val * dt overflows uint216. It is rejected
+    ///      before any state is written.
+    function test_Write_RejectsValueAboveMaxTracked() public {
+        h.initialize(0);
+        vm.expectRevert(TwAvg.TrackedValTooLarge.selector);
+        h.write(1 days, MAX_TRACKED_VAL + 1);
+    }
+
+    /// @dev The boundary value is safe over any horizon: MAX_TRACKED_VAL * type(uint32).max fits uint216.
+    function test_Write_AcceptsMaxTrackedValue() public {
+        h.initialize(0);
+        h.increaseCardinalityCap(2); // retain the t0 observation alongside the write
+        h.write(1 days, MAX_TRACKED_VAL);
+        assertEq(h.twAvg(1 days, 1 days, 0), MAX_TRACKED_VAL);
+        assertLe(MAX_TRACKED_VAL * type(uint32).max, type(uint216).max, "invariant: no overflow over any horizon");
     }
 }
 

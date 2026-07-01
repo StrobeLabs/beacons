@@ -11,10 +11,13 @@ contract UnboundedTest is Test {
     using FixedPointMathLib for *;
     using SafeCastLib for int256;
 
-    uint256 public immutable MAX_INITIAL_INDEX = type(uint256).max / EXP_OVERFLOW.expWad().toUint256();
+    // smallest initial index whose minimum reachable output (initialIndex * e^EXP_UNDERFLOW) is nonzero
+    uint256 public immutable MIN_INITIAL_INDEX = WAD / EXP_UNDERFLOW.expWad().toUint256() + 1;
+    // largest initial index whose maximum reachable output (initialIndex * e^EXP_OVERFLOW) fits uint128
+    uint256 public immutable MAX_INITIAL_INDEX = uint256(type(uint128).max).divWad(EXP_OVERFLOW.expWad().toUint256());
 
     function testFuzz_toIndex(uint256 initialIndex, int256 zSpaceIndex) public {
-        initialIndex = bound(initialIndex, 1, MAX_INITIAL_INDEX);
+        initialIndex = bound(initialIndex, MIN_INITIAL_INDEX, MAX_INITIAL_INDEX);
         Unbounded transform = new Unbounded(initialIndex);
 
         zSpaceIndex = zSpaceIndex.clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
@@ -25,7 +28,7 @@ contract UnboundedTest is Test {
     }
 
     function testFuzz_toZSpace_RoundTrips(uint256 initialIndex, int256 zSpaceIndex) public {
-        initialIndex = bound(initialIndex, 1, MAX_INITIAL_INDEX);
+        initialIndex = bound(initialIndex, MIN_INITIAL_INDEX, MAX_INITIAL_INDEX);
         Unbounded transform = new Unbounded(initialIndex);
 
         // stay strictly inside the exp-safe range so the round-tripped z does not land marginally
@@ -44,7 +47,7 @@ contract UnboundedTest is Test {
     }
 
     function testFuzz_toZSpace_Reverts_ZeroIndex(uint256 initialIndex) public {
-        initialIndex = bound(initialIndex, 1, MAX_INITIAL_INDEX);
+        initialIndex = bound(initialIndex, MIN_INITIAL_INDEX, MAX_INITIAL_INDEX);
         Unbounded transform = new Unbounded(initialIndex);
 
         vm.expectRevert(Unbounded.InvalidIndex.selector);
@@ -68,5 +71,22 @@ contract UnboundedTest is Test {
         Unbounded transform = new Unbounded(WAD);
         transform.toIndex(EXP_OVERFLOW); // no revert at the inclusive boundary
         transform.toIndex(EXP_UNDERFLOW);
+    }
+
+    /// @dev An initial index whose minimum reachable output rounds to zero is rejected: the transform
+    ///      would publish 0 while toZSpace(0) reverts, breaking invertibility.
+    function test_Constructor_RevertsWhenMinOutputRoundsToZero() public {
+        new Unbounded(MIN_INITIAL_INDEX); // boundary accepted
+        vm.expectRevert(Unbounded.InvalidInitialIndex.selector);
+        new Unbounded(MIN_INITIAL_INDEX - 1);
+    }
+
+    /// @dev An initial index whose maximum reachable output exceeds uint128 is rejected: consumers that
+    ///      narrow the index (perp accrual casts to uint128) would revert on every action.
+    function test_Constructor_RevertsWhenMaxOutputExceedsUint128() public {
+        Unbounded transform = new Unbounded(MAX_INITIAL_INDEX); // boundary accepted
+        assertLe(transform.toIndex(EXP_OVERFLOW), type(uint128).max, "max reachable output fits uint128");
+        vm.expectRevert(Unbounded.InvalidInitialIndex.selector);
+        new Unbounded(MAX_INITIAL_INDEX + 1e10);
     }
 }
