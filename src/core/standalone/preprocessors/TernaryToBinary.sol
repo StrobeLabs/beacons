@@ -6,7 +6,7 @@ import {BasePreprocessor} from "./base/BasePreprocessor.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 /// @title TernaryToBinary
-/// @notice A preprocessor that converts three seperate predictions into a single one scaled by WAD. Reverts as
+/// @notice A preprocessor that converts three separate predictions into a single one scaled by WAD. Reverts as
 ///         irrelevant unless the relevant classification (pPos + pNeg) exceeds the irrelevant classification by
 ///         more than the threshold.
 /// @dev The measurement array should be of length 3 where:
