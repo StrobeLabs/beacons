@@ -6,8 +6,9 @@ import {BasePreprocessor} from "./base/BasePreprocessor.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 /// @title TernaryToBinary
-/// @notice A preprocessor that converts three seperate predictions into a single one scaled by WAD. Reverts if the
-///         irrelevant classification exceeds the relevant classification by at least the threshold.
+/// @notice A preprocessor that converts three seperate predictions into a single one scaled by WAD. Reverts as
+///         irrelevant unless the relevant classification (pPos + pNeg) exceeds the irrelevant classification by
+///         more than the threshold.
 /// @dev The measurement array should be of length 3 where:
 ///      measurement[0] = P(irrelevant class) [0-1 scaled by `MEASUREMENT_SCALE`]
 ///      measurement[1] = P(positive class) [0-1 scaled by `MEASUREMENT_SCALE`]
@@ -21,7 +22,8 @@ contract TernaryToBinary is BasePreprocessor {
     /// @notice Thrown when the relevant classification (pPos + pNeg) == 0.
     error ZeroRelevantClassification();
 
-    /// @notice The threshold that the irrelevant classification must exceed the relevant classification by to revert.
+    /// @notice The margin by which the relevant classification must exceed the irrelevant classification to be
+    ///         accepted as relevant.
     /// @dev Should be scaled by `MEASUREMENT_SCALE`.
     uint256 public immutable THRESHOLD;
 
@@ -39,10 +41,10 @@ contract TernaryToBinary is BasePreprocessor {
         if (irr > MEASUREMENT_SCALE || pos > MEASUREMENT_SCALE || neg > MEASUREMENT_SCALE) revert InvalidMeasurement();
 
         uint256 rel = pos + neg;
-        // in a tie (if the irrelevant classification equals the relevant classification + threshold), we do not revert
-        if (irr > rel + THRESHOLD) revert IrrelevantClassification();
-
         if (rel == 0) revert ZeroRelevantClassification();
-        else return pos.divWad(rel);
+        // Relevance margin: the observation is relevant only if the relevant mass exceeds the irrelevant mass
+        // by more than the threshold. A tie (rel == irr + THRESHOLD) is treated as irrelevant.
+        if (rel <= irr + THRESHOLD) revert IrrelevantClassification();
+        return pos.divWad(rel);
     }
 }
