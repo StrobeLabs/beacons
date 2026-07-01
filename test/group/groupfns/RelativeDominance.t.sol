@@ -39,6 +39,31 @@ contract RelativeDominanceTest is Test {
         assertEq(rd.mSlow(1), 0.06e18, "mSlow B must equal raw 0.06, not 0.06 * 0.2");
     }
 
+    /// @dev A stationary class distribution (fast and slow EMAs encoding the same shape) carries no relative
+    /// momentum, so every class must get an equal relative index. Starting both EMAs at their steady-state
+    /// levels for a 0.14 / 0.06 stream, one update leaves them stationary. Pre-fix the same-absolute pseudocount
+    /// distorted the fast/slow ratio per class and produced a spread (~3.26%).
+    function test_StationaryDistribution_ProducesEqualIndices() public {
+        // steady-state EMA levels: m = mean / (1 - decay); decayFast 0.9 -> /0.1, decaySlow 0.99 -> /0.01
+        uint256[] memory initFast = new uint256[](2);
+        (initFast[0], initFast[1]) = (1.4e18, 0.6e18);
+        uint256[] memory initSlow = new uint256[](2);
+        (initSlow[0], initSlow[1]) = (14e18, 6e18);
+
+        RelativeDominance rd =
+            new RelativeDominance(3, ALPHA, DECAY_FAST, DECAY_SLOW, initFast, initSlow, address(this));
+        rd.bind(address(this));
+
+        int256[] memory z = rd.zSpaceIndices(new int256[](2), _prediction());
+        assertEq(z[0], z[1], "stationary distribution must produce equal relative indices");
+    }
+
+    /// @dev A finite slow horizon is required for the horizon normalization.
+    function test_Constructor_RevertsOnDecaySlowEqualWad() public {
+        vm.expectRevert(RelativeDominance.InvalidDecaySlow.selector);
+        new RelativeDominance(3, ALPHA, DECAY_FAST, 1e18, _zeros2(), _zeros2(), address(this));
+    }
+
     function test_ZSpaceIndices_RevertsWhenCallerUnauthorized() public {
         RelativeDominance rd =
             new RelativeDominance(3, ALPHA, DECAY_FAST, DECAY_SLOW, _zeros2(), _zeros2(), address(this));

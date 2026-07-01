@@ -21,7 +21,7 @@ contract RelativeDominance is CallerBound, IGroupFn {
     error InvalidAlpha();
     /// @notice Thrown when decayFast > WAD.
     error InvalidDecayFast();
-    /// @notice Thrown when decaySlow > WAD.
+    /// @notice Thrown when decaySlow >= WAD (a finite slow-EMA horizon is required to normalize levels).
     error InvalidDecaySlow();
     /// @notice Thrown when decayFast >= decaySlow (fast should decay faster, i.e., smaller value).
     error InvalidDecayOrder();
@@ -60,7 +60,7 @@ contract RelativeDominance is CallerBound, IGroupFn {
         if (numClasses < 2) revert InvalidNumClasses();
         if (alpha == 0) revert InvalidAlpha();
         if (decayFast > WAD) revert InvalidDecayFast();
-        if (decaySlow > WAD) revert InvalidDecaySlow();
+        if (decaySlow >= WAD) revert InvalidDecaySlow();
         if (decayFast >= decaySlow) revert InvalidDecayOrder();
 
         NUM_CLASSES = numClasses;
@@ -98,14 +98,21 @@ contract RelativeDominance is CallerBound, IGroupFn {
             mFast[i] = newMFast;
             mSlow[i] = newMSlow;
 
-            // intermediate z-space index = (newMFast + ALPHA) / (newMSlow + ALPHA)
-            oldZSpaceIndices[i] = (newMFast + ALPHA).divWad(newMSlow + ALPHA).toInt256();
+            // Normalize each EMA by its horizon before comparing: (1 - decay) * m recovers the underlying mean
+            // level (a decayed EMA settles at observationMean / (1 - decay)), so ALPHA is the same fraction of
+            // the fast and slow terms. Without this, the fast and slow EMAs sit at different absolute levels
+            // purely because of their horizons, and a matching stationary distribution yields unequal indices.
+            uint256 normFast = (WAD - DECAY_FAST).mulWad(newMFast) + ALPHA;
+            uint256 normSlow = (WAD - DECAY_SLOW).mulWad(newMSlow) + ALPHA;
 
-            slowSum += newMSlow + ALPHA;
+            // intermediate z-space index = normFast / normSlow
+            oldZSpaceIndices[i] = normFast.divWad(normSlow).toInt256();
+
+            slowSum += normSlow;
         }
 
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
-            // z-space index = ln[(newMFast + ALPHA) * slowSum / (newMSlow + ALPHA)]
+            // z-space index = ln[normFast * slowSum / normSlow]
             oldZSpaceIndices[i] = oldZSpaceIndices[i].sMulWad(slowSum.toInt256()).lnWad();
         }
         return oldZSpaceIndices;
