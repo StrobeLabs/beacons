@@ -81,6 +81,15 @@ contract CGBM is CallerBound, IBaseFn {
     }
 
     /// @inheritdoc IBaseFn
+    /// @dev Prices each observation from a shared pre-observation snapshot: pHat and sigma are derived before
+    ///      the current sample is folded in, so the positive and negative counterfactual branches use the same
+    ///      values and the probability-weighted latent update is neutral (E[dz | state] == 0). The sample is
+    ///      incorporated into the accumulators only after pricing, for the next report.
+    ///      RESIDUAL (documented, not addressed here): zero latent drift does NOT imply the exact conditional
+    ///      second moment E[(dz)^2 | state] == sigmaBase^2 (the variance normalization for the symmetric return
+    ///      formula would have to be re-derived), nor zero PRICE drift after a nonlinear transform -- an
+    ///      unbounded exp index still has E[exp(dz)] > 1 and the Bounded sigmoid retains second-order curvature.
+    ///      Pair with Bounded and keep per-update move sizes small; see the transform neutrality caveats.
     function zDelta(uint256 prediction) external returns (int256) {
         _checkAuthorizedCaller();
 
@@ -101,23 +110,19 @@ contract CGBM is CallerBound, IBaseFn {
         uint256 mSq = m.mulWad(m);
         if (mSq == 0) return 0;
 
-        // decay mUp and mDown, then add magnitude to the appropriate sum
+        // Age the estimator one step (time-based decay), independent of the observation's direction.
         mUp = DECAY.mulWad(mUp);
         mDown = DECAY.mulWad(mDown);
-        pos ? mUp += m : mDown += m;
+        fSqUp = DECAY.mulWad(fSqUp);
+        fSqDown = DECAY.mulWad(fSqDown);
+        effectiveN = DECAY.mulWad(effectiveN);
 
-        // pHat = mUp / (mUp + mDown), oneMinusPHat = mDown / (mUp + mDown)
+        // Shared pre-observation snapshot: pHat and sigma are derived BEFORE this sample is folded in, so both
+        // counterfactual branches price off the same state and the probability-weighted latent update is
+        // neutral: E[dz | state] = pHat * (+m*sigma*(1 - pHat)) + (1 - pHat) * (-m*sigma*pHat) = 0.
         uint256 mTotal = mUp + mDown;
         uint256 pHat = mUp.divWad(mTotal);
         uint256 oneMinusPHat = mDown.divWad(mTotal);
-
-        // decay fSqUp and fSqDown, then add magnitude^2 to the appropriate sum
-        fSqUp = DECAY.mulWad(fSqUp);
-        fSqDown = DECAY.mulWad(fSqDown);
-        pos ? fSqUp += mSq : fSqDown += mSq;
-
-        // decay effectiveN, then add 1
-        effectiveN = DECAY.mulWad(effectiveN) + WAD;
 
         // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
         uint256 varianceFactor =
@@ -127,13 +132,18 @@ contract CGBM is CallerBound, IBaseFn {
         if (varianceFactor < MIN_VARIANCE) varianceFactor = MIN_VARIANCE;
 
         // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
-        uint256 sqrtVariance = varianceFactor.sqrtWad();
-        uint256 sigma = SCALED_SIGMA_BASE.divWad(sqrtVariance);
+        uint256 sigma = SCALED_SIGMA_BASE.divWad(varianceFactor.sqrtWad());
 
-        // symmetric return formula: linear in pHat, eliminates Jensen drift
-        // positive: magnitude * sigma * (1 - pHat)
-        // negative: -magnitude * sigma * pHat
+        // symmetric return, priced off the shared snapshot:
+        // positive: magnitude * sigma * (1 - pHat); negative: -magnitude * sigma * pHat
         uint256 mSigma = m.mulWad(sigma);
-        return pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
+        int256 delta = pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
+
+        // Fold the observation into the accumulators AFTER pricing, for the next report.
+        pos ? mUp += m : mDown += m;
+        pos ? fSqUp += mSq : fSqDown += mSq;
+        effectiveN += WAD;
+
+        return delta;
     }
 }

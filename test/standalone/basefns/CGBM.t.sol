@@ -132,4 +132,29 @@ contract CGBMTest is Test {
         }
         assertEq(primed.zDelta(WAD), baseline, "no-signal priming changed the directional update");
     }
+
+    /// @dev From a shared (asymmetric) pre-observation state, the positive and negative counterfactual branch
+    ///      returns are probability-weighted neutral: pHat*deltaPos + (1 - pHat)*deltaNeg == 0. Against the
+    ///      pre-fix code the two branches used different post-update pHat/sigma and this sum was materially
+    ///      nonzero (expected latent movement pointed away from zero).
+    function test_ZDelta_CounterfactualBranchesAreNeutral() public {
+        // prime two identical CGBMs into the same asymmetric state
+        CGBM a = _newBound(0.9e18);
+        CGBM b = _newBound(0.9e18);
+        for (uint256 i = 0; i < 5; i++) {
+            a.zDelta(0.8e18);
+            b.zDelta(0.8e18);
+        }
+
+        // shared pre-observation pHat (decay-invariant, so readable from the public masses)
+        uint256 pHat = a.mUp() * WAD / (a.mUp() + a.mDown());
+        assertGt(pHat, HALF_WAD, "priming must make the state asymmetric");
+
+        // same magnitude on both sides: HALF_WAD + 0.3 (positive) vs HALF_WAD - 0.3 (negative)
+        int256 deltaPos = a.zDelta(HALF_WAD + 0.3e18);
+        int256 deltaNeg = b.zDelta(HALF_WAD - 0.3e18);
+
+        int256 weighted = (int256(pHat) * deltaPos + int256(WAD - pHat) * deltaNeg) / int256(WAD);
+        assertApproxEqAbs(weighted, int256(0), 1e9, "probability-weighted branch update must be ~0");
+    }
 }
