@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import {IBaseFn} from "../../../interfaces/IBaseFn.sol";
-import {HALF_WAD, WAD} from "../../../libraries/Constants.sol";
+import {EXP_OVERFLOW, HALF_WAD, WAD} from "../../../libraries/Constants.sol";
 import {CallerBound} from "../../base/CallerBound.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
@@ -19,9 +19,13 @@ contract CGBM is CallerBound, IBaseFn {
     error InvalidScalingFactor();
     /// @notice Thrown when decay == 0 || decay > 1.
     error InvalidDecay();
+    /// @notice Thrown when alpha == 0. A zero exponent makes every non-neutral prediction a magnitude-one
+    ///         signal (binary-sign behavior); DGBM is the explicit binary-mode base function.
+    error InvalidAlpha();
     /// @notice Thrown when initialSigmaRatio == 0 or its squared variance prior (fSqDown) rounds to zero.
     error InvalidInitialSigmaRatio();
-    /// @notice Thrown when minVariance == 0.
+    /// @notice Thrown when minVariance is zero, so large that the floored sigma rounds to zero (a frozen
+    ///         beacon), or so small that the floored sigma exceeds the safe per-report latent delta.
     error InvalidMinVariance();
     /// @notice Thrown when the derived SCALED_SIGMA_BASE rounds to zero (dust sigmaBase * scalingFactor).
     error InvalidScaledSigmaBase();
@@ -59,6 +63,7 @@ contract CGBM is CallerBound, IBaseFn {
     ) CallerBound(binder) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
+        if (alpha == 0) revert InvalidAlpha();
         // decay == 0 clears prior state on every update
         if (decay == 0 || decay > WAD) revert InvalidDecay();
         if (initialSigmaRatio == 0) revert InvalidInitialSigmaRatio();
@@ -67,6 +72,15 @@ contract CGBM is CallerBound, IBaseFn {
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
         // reject derived dust: a zero scaled base sigma can never produce a nonzero return
         if (SCALED_SIGMA_BASE == 0) revert InvalidScaledSigmaBase();
+
+        // Sigma at the variance floor is the LARGEST sigma any report can use (varianceFactor is floored at
+        // minVariance). Reject configs where that ceiling is degenerate: a floored sigma of zero freezes
+        // every report, and a floored sigma above the transform-safe z domain lets a single report's latent
+        // delta traverse the entire supported exponentiation range. Deeper transform/price-domain validation
+        // belongs in deployment tooling.
+        uint256 sigmaAtFloor = SCALED_SIGMA_BASE.divWad(minVariance.sqrtWad());
+        if (sigmaAtFloor == 0 || sigmaAtFloor > uint256(EXP_OVERFLOW)) revert InvalidMinVariance();
+
         ALPHA = alpha.toInt256();
         DECAY = decay;
         MIN_VARIANCE = minVariance;
