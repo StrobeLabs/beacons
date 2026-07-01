@@ -38,7 +38,10 @@ contract StandaloneBeacon is IStandaloneBeacon {
         PREPROCESSOR = _preprocessor;
         BASE_FN = _baseFn;
         TRANSFORM = _transform;
-        _zSpaceIndex = _transform.toZSpace(_initialIndex);
+        // Clamp the seed too: toZSpace of a valid near-edge index can land outside the transform's
+        // meaningful domain, which would recreate hidden latent state at bootstrap (see update()).
+        (int256 minZ, int256 maxZ) = _transform.zBounds();
+        _zSpaceIndex = FixedPointMathLib.clamp(_transform.toZSpace(_initialIndex), minZ, maxZ);
         _index = _initialIndex;
 
         _twAvgState.initialize(uint32(block.timestamp));

@@ -61,6 +61,23 @@ contract StandaloneBeaconTest is Test {
         assertLt(beacon.index(), 99.5e18, "one opposite report must pull the index off the boundary");
     }
 
+    /// @dev The constructor seed must be clamped too: Bounded.toZSpace of a valid near-edge index can
+    ///      return z outside zBounds, recreating hidden latent state at bootstrap that the first
+    ///      opposite report would otherwise have to unwind before the published price responds.
+    function test_BoundedNearEdgeSeed_RespondsToFirstOppositeReport() public {
+        MockBaseFn baseFn = new MockBaseFn(-5e18);
+        Bounded transform = new Bounded(0, 100e18, WAD); // zBounds = +-20e18
+        // raw toZSpace(seed) ~ 26.99e18, outside zBounds; the clamp caps the stored seed at 20e18.
+        // Unclamped, the first -5e18 report only reaches 21.99e18 (re-clamped to the boundary), so the
+        // published index would not move at all.
+        uint256 seed = 99999999999810000000;
+        StandaloneBeacon beacon =
+            new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, seed);
+
+        beacon.update("", abi.encode(_singleValueArray(0))); // z = 20e18 - 5e18 = 15e18
+        assertLt(beacon.index(), transform.toIndex(20e18), "first opposite report moves off the boundary");
+    }
+
     function _singleValueArray(uint256 value) internal pure returns (uint256[] memory values) {
         values = new uint256[](1);
         values[0] = value;
