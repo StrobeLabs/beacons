@@ -8,6 +8,12 @@ import {EIP712} from "@solady/src/utils/EIP712.sol";
 
 /// @title ECDSAVerifier
 /// @notice A verifier that checks if a measurement was signed by a designated signer.
+/// @dev FRESHNESS MODEL: sequencing is nonce-based, not time-based. The signed payload
+///      (`Measurement(uint256[] measurement, uint256 nonce)`) carries no timestamp, expiry, or
+///      max-age, so signed reports do NOT expire on-chain: any not-yet-consumed next nonce stays
+///      valid and can be submitted at any later time. Freshness is therefore an operational
+///      guarantee, enforced by the signer/relayer's submission policy and by downstream consumers
+///      (e.g. beacon staleness checks), not by this verifier.
 contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
     /// @notice Thrown when the recovered signer does not match the designated signer.
     error InvalidSigner();
