@@ -126,9 +126,14 @@ contract CGBM is CallerBound, IBaseFn {
         uint256 sqrtVariance = varianceFactor.sqrtWad();
         uint256 sigma = SCALED_SIGMA_BASE.divWad(sqrtVariance);
 
-        // symmetric return formula: linear in pHat, eliminates Jensen drift
+        // symmetric return formula: linear in pHat, so E[dz] == 0 (neutral in z-space).
         // positive: magnitude * sigma * (1 - pHat)
         // negative: -magnitude * sigma * pHat
+        // NOTE: E[dz] == 0 is only FIRST-ORDER neutral in price space. Under an exp-style transform an
+        // unbounded index needs E[exp(dz)] == 1, not E[dz] == 0; for any nonconstant zero-mean dz,
+        // E[exp(dz)] > 1, leaving a residual second-order upward drift ~= 0.5 * pHat * (1 - pHat) * (m*sigma)^2.
+        // Pair CGBM with the Bounded transform, or keep the per-update move size (m*sigma) small, so this
+        // drift stays negligible. See the Unbounded transform's neutrality caveat.
         uint256 mSigma = m.mulWad(sigma);
         return pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
     }

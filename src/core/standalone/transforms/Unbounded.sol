@@ -8,6 +8,11 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title Unbounded
 /// @notice A transform that calculates an unbounded index value from a z-space index.
+/// @dev NEUTRALITY CAVEAT: index = initialIndex * e^z is NOT a martingale for a zero-mean z process --
+///      E[e^dz] > 1 for any nonconstant zero-mean dz (Jensen), so a base function balanced only in z-space
+///      (e.g. CGBM's E[dz] == 0) produces a systematic upward index drift that grows with the per-update move
+///      size. Base functions feeding this transform should be calibrated for price-space neutrality
+///      (E[e^dz] == 1) or have their move ranges restricted; otherwise prefer the Bounded transform.
 contract Unbounded is ITransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
