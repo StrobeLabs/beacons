@@ -69,4 +69,11 @@ contract UnboundedTest is Test {
         transform.toIndex(EXP_OVERFLOW); // no revert at the inclusive boundary
         transform.toIndex(EXP_UNDERFLOW);
     }
+
+    /// @dev The meaningful z domain is the safe exponentiation range; toIndex reverts outside it.
+    function test_zBounds_IsSafeExpRange() public {
+        (int256 minZ, int256 maxZ) = new Unbounded(WAD).zBounds();
+        assertEq(minZ, EXP_UNDERFLOW);
+        assertEq(maxZ, EXP_OVERFLOW);
+    }
 }

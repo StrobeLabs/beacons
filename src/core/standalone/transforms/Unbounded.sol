@@ -42,4 +42,10 @@ contract Unbounded is ITransform {
         if (index == 0) revert InvalidIndex();
         return index.divWad(INITIAL_INDEX).toInt256().lnWad();
     }
+
+    /// @inheritdoc ITransform
+    /// @dev The safe exponentiation range; `toIndex` reverts outside it.
+    function zBounds() external pure returns (int256 minZ, int256 maxZ) {
+        return (EXP_UNDERFLOW, EXP_OVERFLOW);
+    }
 }

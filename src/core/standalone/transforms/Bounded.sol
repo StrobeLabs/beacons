@@ -60,4 +60,11 @@ contract Bounded is ITransform {
         int256 adjZ = sigmoid.divWad(WAD - sigmoid).toInt256().lnWad();
         return adjZ.sDivWad(STEEPNESS);
     }
+
+    /// @inheritdoc ITransform
+    /// @dev The sigmoid saturates once |z * steepness| exceeds the safe exponentiation range, so the
+    ///      meaningful z domain scales inversely with steepness.
+    function zBounds() external view returns (int256 minZ, int256 maxZ) {
+        return (EXP_UNDERFLOW.sDivWad(STEEPNESS), EXP_OVERFLOW.sDivWad(STEEPNESS));
+    }
 }

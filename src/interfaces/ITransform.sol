@@ -13,4 +13,13 @@ interface ITransform {
     /// @param index The beacon's index value.
     /// @return zSpaceIndex The z-space index. Scaled by WAD.
     function toZSpace(uint256 index) external view returns (int256);
+
+    /// @notice The closed z-space interval this transform meaningfully distinguishes.
+    /// @dev Callers accumulating z-space state should clamp it into [minZ, maxZ]. Values outside the
+    ///      interval either revert `toIndex` (an unbounded transform's safe exponentiation range) or
+    ///      saturate the output (a bounded transform past its sigmoid edge), so storing them only breaks
+    ///      liveness or builds hidden latent movement that a reversal must first unwind.
+    /// @return minZ The lowest meaningful z-space index. Scaled by WAD.
+    /// @return maxZ The highest meaningful z-space index. Scaled by WAD.
+    function zBounds() external view returns (int256 minZ, int256 maxZ);
 }
