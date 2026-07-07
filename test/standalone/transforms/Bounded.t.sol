@@ -97,4 +97,19 @@ contract BoundedTest is Test {
         vm.expectRevert(Bounded.InvalidSteepness.selector);
         new Bounded(minIndex, maxIndex, 0);
     }
+
+    /// @dev The meaningful z domain is the sigmoid's saturation edge, scaling inversely with steepness.
+    function test_zBounds_ScalesInverselyWithSteepness() public {
+        (int256 minZ, int256 maxZ) = new Bounded(0, 100e18, WAD).zBounds();
+        assertEq(minZ, EXP_UNDERFLOW);
+        assertEq(maxZ, EXP_OVERFLOW);
+
+        (minZ, maxZ) = new Bounded(0, 100e18, 2e18).zBounds();
+        assertEq(minZ, EXP_UNDERFLOW / 2);
+        assertEq(maxZ, EXP_OVERFLOW / 2);
+
+        (minZ, maxZ) = new Bounded(0, 100e18, 0.5e18).zBounds();
+        assertEq(minZ, EXP_UNDERFLOW * 2);
+        assertEq(maxZ, EXP_OVERFLOW * 2);
+    }
 }
