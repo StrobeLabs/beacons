@@ -89,10 +89,12 @@ contract CGBM is CallerBound, IBaseFn {
     ///      normalizes E[(dz)^2 | state] to sigmaBase^2. Both hold exactly in the accurate-estimator limit; the
     ///      residual is the estimator's own O(1 / effectiveN) tracking error, which vanishes as memory grows.
     ///      The sample is incorporated into the accumulators only after pricing, for the next report.
-    ///      RESIDUAL (documented, not addressed here): zero LATENT drift does not imply zero PRICE drift after a
-    ///      nonlinear transform -- an unbounded exp index still has E[exp(dz)] > 1 and the Bounded sigmoid
-    ///      retains second-order curvature. Pair with Bounded and keep per-update move sizes small; see the
-    ///      transform neutrality caveats.
+    ///      Zero LATENT drift is not zero PRICE drift under a nonlinear transform. Unbounded
+    ///      (initialIndex * e^z) is meant to be a price-martingale but is not -- exp is convex, so
+    ///      E[exp(dz)] > 1 (Jensen) and the price drifts upward; prefer Bounded or keep per-update moves
+    ///      small. Bounded (sigmoid) is intentionally not a price-martingale: its curvature mean-reverts
+    ///      toward the midpoint (the desired behavior), the only caveat being a thin near-midpoint band
+    ///      where the guarantee is unproven and curvature ~ 0, hence negligible.
     function zDelta(uint256 prediction) external returns (int256) {
         _checkAuthorizedCaller();
 
