@@ -94,6 +94,20 @@ contract CGBM is CallerBound, IBaseFn {
     }
 
     /// @inheritdoc IBaseFn
+    /// @dev Prices each observation from a shared pre-observation snapshot: pHat and sigma are derived before
+    ///      the current sample is folded in, so the positive and negative counterfactual branches use the same
+    ///      values, the probability-weighted latent update is neutral (E[dz | state] == 0), AND the variance
+    ///      factor ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN is the online estimate of the
+    ///      symmetric formula's conditional second moment, so sigma = SCALED_SIGMA_BASE / sqrt(varianceFactor)
+    ///      normalizes E[(dz)^2 | state] to sigmaBase^2. Both hold exactly in the accurate-estimator limit; the
+    ///      residual is the estimator's own O(1 / effectiveN) tracking error, which vanishes as memory grows.
+    ///      The sample is incorporated into the accumulators only after pricing, for the next report.
+    ///      Zero LATENT drift is not zero PRICE drift under a nonlinear transform. Unbounded
+    ///      (initialIndex * e^z) is meant to be a price-martingale but is not -- exp is convex, so
+    ///      E[exp(dz)] > 1 (Jensen) and the price drifts upward; prefer Bounded or keep per-update moves
+    ///      small. Bounded (sigmoid) is intentionally not a price-martingale: its curvature mean-reverts
+    ///      toward the midpoint (the desired behavior), the only caveat being a thin near-midpoint band
+    ///      where the guarantee is unproven and curvature ~ 0, hence negligible.
     function zDelta(uint256 prediction) external returns (int256) {
         _checkAuthorizedCaller();
 
@@ -114,23 +128,22 @@ contract CGBM is CallerBound, IBaseFn {
         uint256 mSq = m.mulWad(m);
         if (mSq == 0) return 0;
 
-        // decay mUp and mDown, then add magnitude to the appropriate sum
+        // Age the estimator one step (time-based decay), independent of the observation's direction.
         mUp = DECAY.mulWad(mUp);
         mDown = DECAY.mulWad(mDown);
-        pos ? mUp += m : mDown += m;
-
-        // pHat = mUp / (mUp + mDown), oneMinusPHat = mDown / (mUp + mDown)
-        uint256 mTotal = mUp + mDown;
-        uint256 pHat = mUp.divWad(mTotal);
-        uint256 oneMinusPHat = mDown.divWad(mTotal);
-
-        // decay fSqUp and fSqDown, then add magnitude^2 to the appropriate sum
         fSqUp = DECAY.mulWad(fSqUp);
         fSqDown = DECAY.mulWad(fSqDown);
-        pos ? fSqUp += mSq : fSqDown += mSq;
+        effectiveN = DECAY.mulWad(effectiveN);
 
-        // decay effectiveN, then add 1
-        effectiveN = DECAY.mulWad(effectiveN) + WAD;
+        // Shared pre-observation snapshot: pHat and sigma are derived BEFORE this sample is folded in, so both
+        // counterfactual branches price off the same state and the probability-weighted latent update is
+        // neutral: E[dz | state] = pHat * (+m*sigma*(1 - pHat)) + (1 - pHat) * (-m*sigma*pHat) = 0.
+        // A near-memoryless decay can round both masses to zero after aging, leaving no directional history to
+        // price from; fall back to a neutral prior (pHat = 0.5) rather than dividing by zero on mTotal. The
+        // shared-snapshot neutrality still holds (0.5*(+m*sigma*0.5) + 0.5*(-m*sigma*0.5) == 0).
+        uint256 mTotal = mUp + mDown;
+        uint256 pHat = mTotal == 0 ? HALF_WAD : mUp.divWad(mTotal);
+        uint256 oneMinusPHat = mTotal == 0 ? HALF_WAD : mDown.divWad(mTotal);
 
         // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
         uint256 varianceFactor =
@@ -140,13 +153,18 @@ contract CGBM is CallerBound, IBaseFn {
         if (varianceFactor < MIN_VARIANCE) varianceFactor = MIN_VARIANCE;
 
         // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
-        uint256 sqrtVariance = varianceFactor.sqrtWad();
-        uint256 sigma = SCALED_SIGMA_BASE.divWad(sqrtVariance);
+        uint256 sigma = SCALED_SIGMA_BASE.divWad(varianceFactor.sqrtWad());
 
-        // symmetric return formula: linear in pHat, eliminates Jensen drift
-        // positive: magnitude * sigma * (1 - pHat)
-        // negative: -magnitude * sigma * pHat
+        // symmetric return, priced off the shared snapshot:
+        // positive: magnitude * sigma * (1 - pHat); negative: -magnitude * sigma * pHat
         uint256 mSigma = m.mulWad(sigma);
-        return pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
+        int256 delta = pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
+
+        // Fold the observation into the accumulators AFTER pricing, for the next report.
+        pos ? mUp += m : mDown += m;
+        pos ? fSqUp += mSq : fSqDown += mSq;
+        effectiveN += WAD;
+
+        return delta;
     }
 }

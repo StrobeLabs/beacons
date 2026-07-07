@@ -132,4 +132,50 @@ contract CGBMTest is Test {
         }
         assertEq(primed.zDelta(WAD), baseline, "no-signal priming changed the directional update");
     }
+
+    /// @dev From a shared (asymmetric) pre-observation state, the positive and negative counterfactual branch
+    ///      returns are probability-weighted neutral: pHat*deltaPos + (1 - pHat)*deltaNeg == 0. Against the
+    ///      pre-fix code the two branches used different post-update pHat/sigma and this sum was materially
+    ///      nonzero (expected latent movement pointed away from zero).
+    function test_ZDelta_CounterfactualBranchesAreNeutral() public {
+        // prime two identical CGBMs into the same asymmetric state
+        CGBM a = _newBound(0.9e18);
+        CGBM b = _newBound(0.9e18);
+        for (uint256 i = 0; i < 5; i++) {
+            a.zDelta(0.8e18);
+            b.zDelta(0.8e18);
+        }
+
+        // shared pre-observation pHat (decay-invariant, so readable from the public masses)
+        uint256 pHat = a.mUp() * WAD / (a.mUp() + a.mDown());
+        assertGt(pHat, HALF_WAD, "priming must make the state asymmetric");
+
+        // same magnitude on both sides: HALF_WAD + 0.3 (positive) vs HALF_WAD - 0.3 (negative)
+        int256 deltaPos = a.zDelta(HALF_WAD + 0.3e18);
+        int256 deltaNeg = b.zDelta(HALF_WAD - 0.3e18);
+
+        int256 weighted = (int256(pHat) * deltaPos + int256(WAD - pHat) * deltaNeg) / int256(WAD);
+        assertApproxEqAbs(weighted, int256(0), 1e9, "probability-weighted branch update must be ~0");
+    }
+
+    /// @dev Regression for the pre-observation snapshot reorder (H-08/H-10): a near-memoryless decay can
+    ///      round both masses to zero after aging, so the snapshot's mTotal is 0. This must fall back to a
+    ///      neutral prior (pHat = 0.5) instead of reverting on divWad(0) -- and the fallback must preserve the
+    ///      shared-snapshot neutrality the reorder restored (0.5*deltaPos + 0.5*deltaNeg == 0).
+    function test_ZDelta_ZeroMassSnapshot_NeutralPriorNoRevert() public {
+        // decay = 1 wei (~memoryless): after one partial-confidence report, the next aging rounds both
+        // mUp and mDown to zero.
+        CGBM a = _newBound(1);
+        CGBM b = _newBound(1);
+        a.zDelta(0.9e18); // prime both identically into the zero-mass state
+        b.zDelta(0.9e18);
+
+        // the second report's snapshot sees mTotal == 0 -> neutral prior, no revert
+        int256 deltaPos = a.zDelta(0.9e18); // x > 0
+        int256 deltaNeg = b.zDelta(0.1e18); // x < 0, same |x|
+        assertGt(deltaPos, 0);
+        assertLt(deltaNeg, 0);
+        // pHat = 0.5 fallback keeps the weighted branch update at 0 exactly (H-08 neutrality preserved)
+        assertEq(deltaPos + deltaNeg, 0, "neutral prior must keep the weighted branch update at 0");
+    }
 }
