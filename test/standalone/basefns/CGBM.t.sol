@@ -70,4 +70,66 @@ contract CGBMTest is Test {
         }
         assertGe(delta, 0);
     }
+
+    // ---- no-signal predictions must not corrupt the variance estimator ----
+
+    // with ALPHA == WAD the magnitude is linear in normP, so HALF_WAD + 1 gives m == 2 and mSq == 0 (dust).
+    uint256 internal constant DUST_PREDICTION = HALF_WAD + 1;
+
+    function _newBoundAlpha(uint256 decay, uint256 alpha) internal returns (CGBM cgbm) {
+        cgbm = new CGBM(SIGMA_BASE, SCALING_FACTOR, alpha, decay, INITIAL_SIGMA_RATIO, MIN_VARIANCE, address(this));
+        cgbm.bind(address(this));
+    }
+
+    function _assertStateUnchanged(
+        CGBM cgbm,
+        uint256 mUp,
+        uint256 mDown,
+        uint256 fSqUp,
+        uint256 fSqDown,
+        uint256 effectiveN
+    ) internal view {
+        assertEq(cgbm.mUp(), mUp, "mUp mutated");
+        assertEq(cgbm.mDown(), mDown, "mDown mutated");
+        assertEq(cgbm.fSqUp(), fSqUp, "fSqUp mutated");
+        assertEq(cgbm.fSqDown(), fSqDown, "fSqDown mutated");
+        assertEq(cgbm.effectiveN(), effectiveN, "effectiveN mutated");
+    }
+
+    /// @dev An exact-neutral prediction (m == 0) returns zero and mutates no accumulator.
+    function test_ZDelta_NeutralPrediction_DoesNotMutateState() public {
+        CGBM cgbm = _newBound(0.9e18);
+        uint256 mUp = cgbm.mUp();
+        uint256 mDown = cgbm.mDown();
+        uint256 fSqUp = cgbm.fSqUp();
+        uint256 fSqDown = cgbm.fSqDown();
+        uint256 effectiveN = cgbm.effectiveN();
+        assertEq(cgbm.zDelta(HALF_WAD), int256(0));
+        _assertStateUnchanged(cgbm, mUp, mDown, fSqUp, fSqDown, effectiveN);
+    }
+
+    /// @dev A dust prediction (m != 0 but m*m rounds to zero) returns zero and mutates no accumulator.
+    function test_ZDelta_DustPrediction_DoesNotMutateState() public {
+        CGBM cgbm = _newBoundAlpha(0.9e18, WAD);
+        uint256 mUp = cgbm.mUp();
+        uint256 mDown = cgbm.mDown();
+        uint256 fSqUp = cgbm.fSqUp();
+        uint256 fSqDown = cgbm.fSqDown();
+        uint256 effectiveN = cgbm.effectiveN();
+        assertEq(cgbm.zDelta(DUST_PREDICTION), int256(0));
+        _assertStateUnchanged(cgbm, mUp, mDown, fSqUp, fSqDown, effectiveN);
+    }
+
+    /// @dev No-signal priming (neutral + dust) must not amplify a later directional update. Against the
+    ///      pre-fix code the primed accumulators shrink the variance and inflate this delta.
+    function test_ZDelta_NoSignalPriming_DoesNotAmplify() public {
+        int256 baseline = _newBoundAlpha(0.99e18, WAD).zDelta(WAD);
+
+        CGBM primed = _newBoundAlpha(0.99e18, WAD);
+        for (uint256 i = 0; i < 50; i++) {
+            assertEq(primed.zDelta(HALF_WAD), int256(0));
+            assertEq(primed.zDelta(DUST_PREDICTION), int256(0));
+        }
+        assertEq(primed.zDelta(WAD), baseline, "no-signal priming changed the directional update");
+    }
 }

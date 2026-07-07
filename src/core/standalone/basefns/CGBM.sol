@@ -107,6 +107,13 @@ contract CGBM is CallerBound, IBaseFn {
         // powWad(0) reverts via ln(0), so handle it explicitly as a zero-magnitude (no-signal) sample.
         uint256 m = normP == 0 ? 0 : normP.toInt256().powWad(ALPHA).toUint256();
 
+        // A prediction whose squared magnitude rounds to zero -- the exact-neutral sample (m == 0) or a dust
+        // magnitude below the minimum representable square -- carries no usable signal. Return zero WITHOUT
+        // mutating any accumulator: advancing the directional sums / effectiveN while the squared sums get no
+        // contribution shrinks the estimated variance and silently amplifies a later directional update.
+        uint256 mSq = m.mulWad(m);
+        if (mSq == 0) return 0;
+
         // decay mUp and mDown, then add magnitude to the appropriate sum
         mUp = DECAY.mulWad(mUp);
         mDown = DECAY.mulWad(mDown);
@@ -116,9 +123,6 @@ contract CGBM is CallerBound, IBaseFn {
         uint256 mTotal = mUp + mDown;
         uint256 pHat = mUp.divWad(mTotal);
         uint256 oneMinusPHat = mDown.divWad(mTotal);
-
-        // variance scaling: normalize sigma so realized variance is approximately constant
-        uint256 mSq = m.mulWad(m);
 
         // decay fSqUp and fSqDown, then add magnitude^2 to the appropriate sum
         fSqUp = DECAY.mulWad(fSqUp);
