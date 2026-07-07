@@ -12,7 +12,9 @@ contract Unbounded is ITransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
-    /// @notice Thrown when the initial index is zero.
+    /// @notice Thrown when the initial index is zero, or when the reachable output range over the safe
+    ///         z domain (initialIndex * e^z) would round to zero at the low end or exceed the supported
+    ///         index domain (uint128) at the high end.
     error InvalidInitialIndex();
     /// @notice Thrown when index is zero.
     error InvalidIndex();
@@ -25,6 +27,12 @@ contract Unbounded is ITransform {
     /// @dev The initial index should be the same as the initial index of the beacon.
     constructor(uint256 initialIndex) {
         if (initialIndex == 0) revert InvalidInitialIndex();
+        // Validate the exact reachable output extremes over the safe z domain. A zero output breaks
+        // invertibility (toZSpace(0) reverts) and publishes a price downstream systems treat as invalid;
+        // an output above uint128 bricks consumers that narrow the index (perp accrual casts the beacon
+        // index to uint128), freezing a live market.
+        if (initialIndex.mulWad(EXP_UNDERFLOW.expWad().toUint256()) == 0) revert InvalidInitialIndex();
+        if (initialIndex.mulWad(EXP_OVERFLOW.expWad().toUint256()) > type(uint128).max) revert InvalidInitialIndex();
         INITIAL_INDEX = initialIndex;
     }
 

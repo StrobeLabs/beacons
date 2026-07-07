@@ -8,6 +8,11 @@ import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 // The maximum usable length of the observations array is 2^16 - 1 so that max iterations in binary search is 16.
 uint256 constant MAX_CARDINALITY_CAP = 65_535;
 
+// The maximum trackable value. Total tracked time is bounded by the uint32 timestamp domain, so bounding every
+// written value by this ensures sum(val_i * dt_i) <= MAX_TRACKED_VAL * type(uint32).max <= type(uint216).max:
+// the cumulative accumulator can never overflow over any observation history.
+uint256 constant MAX_TRACKED_VAL = uint256(type(uint216).max) / type(uint32).max;
+
 /// @title TwAvg
 /// @notice Provides utility to track a value and calculate time weighted averages on it.
 /// @dev Instances of the value at a given timestamp are stored in an observations array. This array is initialized with
@@ -15,6 +20,11 @@ uint256 constant MAX_CARDINALITY_CAP = 65_535;
 /// when the cap of usable slots is reached.
 library TwAvg {
     using SafeCastLib for uint256;
+
+    /// @notice Thrown when a value exceeds the domain the cumulative accumulator can track overflow-free.
+    /// @dev Rejected before any state is written, so no poisoned observation is stored and a corrected
+    ///      update can follow.
+    error TrackedValTooLarge();
 
     /// @notice State that must be stored by contracts using this library.
     /// @param index The index of the most recent observation.
@@ -41,6 +51,12 @@ library TwAvg {
 
     /// @notice Initializes the observations array by writing the first slot.
     /// @dev This should only be called once for the lifecycle of State.
+    ///      BOOTSTRAP CAVEAT: the tracked value's history begins at initialization, so until the first
+    ///      verified update is written, TWAP queries are dominated by the unauthenticated initial value
+    ///      the tracking contract was constructed with. That initial value is trusted deployment
+    ///      configuration (for perp markets it also seeds the pool's starting price); consumers should
+    ///      treat bootstrap-period TWAPs as reflecting creator-supplied state until sufficient verified
+    ///      history has accumulated.
     /// @param state The caller's time weighted average helper data and observation history.
     /// @param blockTimestamp The time of initialization, via block.timestamp truncated to uint32.
     function initialize(State storage state, uint32 blockTimestamp) internal {
@@ -93,6 +109,11 @@ library TwAvg {
 
         // early return if we've already written an observation this block
         if (recentObservation.timestamp == blockTimestamp) return;
+
+        // reject values whose time-weighted contribution could overflow the uint216 accumulator: without
+        // this, a single oversized value can be accepted while little time has passed and then permanently
+        // stick the write path once enough time elapses (cumulative + val * dt reverts on every write)
+        if (currentVal > MAX_TRACKED_VAL) revert TrackedValTooLarge();
 
         // if cardinality is below the cap, we can bump cardinality to cardinalityCap
         // index has to be at the end of the array's usable slots to maintain ordering
