@@ -29,7 +29,9 @@ contract BinaryDGBMUnbounded is Script, Test {
     uint256 public immutable SCALING_FACTOR = 1e18; // 1
     uint256 public immutable INITIAL_POSITIVE_RATE = 0.5e18; // 0.5
 
-    uint256 public immutable INITIAL_INDEX = 50 * Q96; // 50
+    // Unbounded requires initialIndex * e^EXP_OVERFLOW to fit uint128 (perp consumers narrow the index),
+    // capping the initial index at ~8.8 * Q96; 50 * Q96 could exceed uint128 within the safe z domain.
+    uint256 public immutable INITIAL_INDEX = 5 * Q96; // 5
 
     uint256 public immutable UPDATE_COUNT = 1000;
 
