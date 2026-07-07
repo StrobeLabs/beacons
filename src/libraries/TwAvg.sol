@@ -41,6 +41,12 @@ library TwAvg {
 
     /// @notice Initializes the observations array by writing the first slot.
     /// @dev This should only be called once for the lifecycle of State.
+    ///      BOOTSTRAP CAVEAT: the tracked value's history begins at initialization, so until the first
+    ///      verified update is written, TWAP queries are dominated by the unauthenticated initial value
+    ///      the tracking contract was constructed with. That initial value is trusted deployment
+    ///      configuration (for perp markets it also seeds the pool's starting price); consumers should
+    ///      treat bootstrap-period TWAPs as reflecting creator-supplied state until sufficient verified
+    ///      history has accumulated.
     /// @param state The caller's time weighted average helper data and observation history.
     /// @param blockTimestamp The time of initialization, via block.timestamp truncated to uint32.
     function initialize(State storage state, uint32 blockTimestamp) internal {
