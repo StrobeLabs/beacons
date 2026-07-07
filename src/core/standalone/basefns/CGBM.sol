@@ -83,13 +83,16 @@ contract CGBM is CallerBound, IBaseFn {
     /// @inheritdoc IBaseFn
     /// @dev Prices each observation from a shared pre-observation snapshot: pHat and sigma are derived before
     ///      the current sample is folded in, so the positive and negative counterfactual branches use the same
-    ///      values and the probability-weighted latent update is neutral (E[dz | state] == 0). The sample is
-    ///      incorporated into the accumulators only after pricing, for the next report.
-    ///      RESIDUAL (documented, not addressed here): zero latent drift does NOT imply the exact conditional
-    ///      second moment E[(dz)^2 | state] == sigmaBase^2 (the variance normalization for the symmetric return
-    ///      formula would have to be re-derived), nor zero PRICE drift after a nonlinear transform -- an
-    ///      unbounded exp index still has E[exp(dz)] > 1 and the Bounded sigmoid retains second-order curvature.
-    ///      Pair with Bounded and keep per-update move sizes small; see the transform neutrality caveats.
+    ///      values, the probability-weighted latent update is neutral (E[dz | state] == 0), AND the variance
+    ///      factor ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN is the online estimate of the
+    ///      symmetric formula's conditional second moment, so sigma = SCALED_SIGMA_BASE / sqrt(varianceFactor)
+    ///      normalizes E[(dz)^2 | state] to sigmaBase^2. Both hold exactly in the accurate-estimator limit; the
+    ///      residual is the estimator's own O(1 / effectiveN) tracking error, which vanishes as memory grows.
+    ///      The sample is incorporated into the accumulators only after pricing, for the next report.
+    ///      RESIDUAL (documented, not addressed here): zero LATENT drift does not imply zero PRICE drift after a
+    ///      nonlinear transform -- an unbounded exp index still has E[exp(dz)] > 1 and the Bounded sigmoid
+    ///      retains second-order curvature. Pair with Bounded and keep per-update move sizes small; see the
+    ///      transform neutrality caveats.
     function zDelta(uint256 prediction) external returns (int256) {
         _checkAuthorizedCaller();
 
