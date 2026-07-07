@@ -53,7 +53,7 @@ contract BindingIntegrationTest is Test {
     function test_standaloneBeacon_DeployerBindsMutableChildrenAndStillUpdates() public {
         ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
         Identity preprocessor = new Identity(WAD);
-        CGBM baseFn = new CGBM(0.1e18, WAD, WAD, WAD / 2, WAD, 1e6, address(this));
+        CGBM baseFn = new CGBM(0.1e18, WAD, WAD, WAD / 2, WAD, 1e14, address(this));
         Bounded transform = new Bounded(100, 200, WAD);
         StandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, 150);
 
