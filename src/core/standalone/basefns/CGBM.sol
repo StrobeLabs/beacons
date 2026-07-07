@@ -125,9 +125,12 @@ contract CGBM is CallerBound, IBaseFn {
         // Shared pre-observation snapshot: pHat and sigma are derived BEFORE this sample is folded in, so both
         // counterfactual branches price off the same state and the probability-weighted latent update is
         // neutral: E[dz | state] = pHat * (+m*sigma*(1 - pHat)) + (1 - pHat) * (-m*sigma*pHat) = 0.
+        // A near-memoryless decay can round both masses to zero after aging, leaving no directional history to
+        // price from; fall back to a neutral prior (pHat = 0.5) rather than dividing by zero on mTotal. The
+        // shared-snapshot neutrality still holds (0.5*(+m*sigma*0.5) + 0.5*(-m*sigma*0.5) == 0).
         uint256 mTotal = mUp + mDown;
-        uint256 pHat = mUp.divWad(mTotal);
-        uint256 oneMinusPHat = mDown.divWad(mTotal);
+        uint256 pHat = mTotal == 0 ? HALF_WAD : mUp.divWad(mTotal);
+        uint256 oneMinusPHat = mTotal == 0 ? HALF_WAD : mDown.divWad(mTotal);
 
         // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
         uint256 varianceFactor =

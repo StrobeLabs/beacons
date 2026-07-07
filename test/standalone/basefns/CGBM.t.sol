@@ -157,4 +157,25 @@ contract CGBMTest is Test {
         int256 weighted = (int256(pHat) * deltaPos + int256(WAD - pHat) * deltaNeg) / int256(WAD);
         assertApproxEqAbs(weighted, int256(0), 1e9, "probability-weighted branch update must be ~0");
     }
+
+    /// @dev Regression for the pre-observation snapshot reorder (H-08/H-10): a near-memoryless decay can
+    ///      round both masses to zero after aging, so the snapshot's mTotal is 0. This must fall back to a
+    ///      neutral prior (pHat = 0.5) instead of reverting on divWad(0) -- and the fallback must preserve the
+    ///      shared-snapshot neutrality the reorder restored (0.5*deltaPos + 0.5*deltaNeg == 0).
+    function test_ZDelta_ZeroMassSnapshot_NeutralPriorNoRevert() public {
+        // decay = 1 wei (~memoryless): after one partial-confidence report, the next aging rounds both
+        // mUp and mDown to zero.
+        CGBM a = _newBound(1);
+        CGBM b = _newBound(1);
+        a.zDelta(0.9e18); // prime both identically into the zero-mass state
+        b.zDelta(0.9e18);
+
+        // the second report's snapshot sees mTotal == 0 -> neutral prior, no revert
+        int256 deltaPos = a.zDelta(0.9e18); // x > 0
+        int256 deltaNeg = b.zDelta(0.1e18); // x < 0, same |x|
+        assertGt(deltaPos, 0);
+        assertLt(deltaNeg, 0);
+        // pHat = 0.5 fallback keeps the weighted branch update at 0 exactly (H-08 neutrality preserved)
+        assertEq(deltaPos + deltaNeg, 0, "neutral prior must keep the weighted branch update at 0");
+    }
 }
