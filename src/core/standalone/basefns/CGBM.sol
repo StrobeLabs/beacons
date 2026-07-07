@@ -8,7 +8,7 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title CGBM
-/// @notice A base function that transforms a binary prediction into a log return.
+/// @notice A base function that transforms a continuous prediction into a log return.
 /// @dev REPORTING-CADENCE SENSITIVITY: state evolves per report (each sample decays the EMAs and adds a
 ///      full sample to effectiveN), so several lower-confidence reports are not economically equivalent
 ///      to one aggregated report carrying the same information. Canonical reporting intervals and
