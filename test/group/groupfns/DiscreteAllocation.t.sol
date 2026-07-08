@@ -11,7 +11,9 @@ import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 contract DiscreteAllocationTest is Test {
     using FixedPointMathLib for uint256;
 
-    uint256 internal constant SIGMA_BASE = 0.01e18;
+    // Small enough that the rarest class's update magnitude (scaledSigmaBase / classProb) stays under
+    // the MAX_UPDATE_MAGNITUDE fairness cap: 0.0005 / 0.05 = 0.01 < 0.02.
+    uint256 internal constant SIGMA_BASE = 0.0005e18;
     uint256 internal constant SCALE_FACTOR = 1e18;
     uint256 internal constant NO_DECAY = WAD;
 
@@ -45,6 +47,15 @@ contract DiscreteAllocationTest is Test {
 
         // same baseline prob for A => identical magnitude regardless of relevant mass
         assertEq(lowIrrelevant.updateMagnitudes(0), highIrrelevant.updateMagnitudes(0));
+    }
+
+    /// @dev The fairness cap: a config whose largest per-update magnitude (scaledSigmaBase / rarest classProb)
+    /// exceeds MAX_UPDATE_MAGNITUDE is rejected at construction, since it would leave a non-negligible
+    /// structural allocation drift. Here sigmaBase 0.01 / classProb 0.05 = 0.2 >> 0.02.
+    function test_Constructor_RevertsWhenUpdateMagnitudeExceedsCap() public {
+        uint256[] memory classProbs = _classProbs(0.8e18, 0.15e18, 0.05e18);
+        vm.expectRevert(DiscreteAllocation.UpdateMagnitudeTooLarge.selector);
+        new DiscreteAllocation(classProbs, 0.01e18, SCALE_FACTOR, NO_DECAY);
     }
 
     function test_ZSpaceIndices_WinnerBumpedByItsMagnitude() public {
