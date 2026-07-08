@@ -8,6 +8,13 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title Bounded
 /// @notice A transform that converts a z-space index into a bounded index value.
+/// @dev ROUND-TRIP PRECISION: for small index ranges or extreme steepness values, toZSpace(toIndex(z))
+///      can lose a large fraction of the value -- integer division in the normalized sigmoid and its
+///      logarithmic inverse discards information the forward transform cannot recover. Beacon
+///      initialization and transform replacement go through toZSpace, so a lossy configuration can move
+///      the published value materially with no economic update. Deployment tooling must validate the
+///      maximum absolute and relative round-trip error over the intended operating range before
+///      accepting a configuration.
 contract Bounded is ITransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -59,5 +66,12 @@ contract Bounded is ITransform {
 
         int256 adjZ = sigmoid.divWad(WAD - sigmoid).toInt256().lnWad();
         return adjZ.sDivWad(STEEPNESS);
+    }
+
+    /// @inheritdoc ITransform
+    /// @dev The sigmoid saturates once |z * steepness| exceeds the safe exponentiation range, so the
+    ///      meaningful z domain scales inversely with steepness.
+    function zBounds() external view returns (int256 minZ, int256 maxZ) {
+        return (EXP_UNDERFLOW.sDivWad(STEEPNESS), EXP_OVERFLOW.sDivWad(STEEPNESS));
     }
 }

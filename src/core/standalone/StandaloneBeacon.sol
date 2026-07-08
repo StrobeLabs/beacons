@@ -10,11 +10,13 @@ import {ITransform} from "../../interfaces/ITransform.sol";
 import {ITwAvg} from "../../interfaces/ITwAvg.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
 import {TwAvg} from "../../libraries/TwAvg.sol";
+import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 /// @title StandaloneBeacon
 /// @notice A beacon whose index is incrementally updated using verifiable measurement data.
 contract StandaloneBeacon is IStandaloneBeacon {
     using TwAvg for TwAvg.State;
+    using FixedPointMathLib for int256;
 
     IVerifier private immutable VERIFIER;
     IPreprocessor private immutable PREPROCESSOR;
@@ -36,7 +38,10 @@ contract StandaloneBeacon is IStandaloneBeacon {
         PREPROCESSOR = _preprocessor;
         BASE_FN = _baseFn;
         TRANSFORM = _transform;
-        _zSpaceIndex = _transform.toZSpace(_initialIndex);
+        // Clamp the seed too: toZSpace of a valid near-edge index can land outside the transform's
+        // meaningful domain, which would recreate hidden latent state at bootstrap (see update()).
+        (int256 minZ, int256 maxZ) = _transform.zBounds();
+        _zSpaceIndex = FixedPointMathLib.clamp(_transform.toZSpace(_initialIndex), minZ, maxZ);
         _index = _initialIndex;
 
         _twAvgState.initialize(uint32(block.timestamp));
@@ -87,7 +92,13 @@ contract StandaloneBeacon is IStandaloneBeacon {
         // record the previous index over the elapsed interval before overwriting it
         _twAvgState.write(uint32(block.timestamp), _index);
 
-        _zSpaceIndex += BASE_FN.zDelta(prediction);
+        // Clamp the stored z into the transform's meaningful domain. Without the clamp, latent movement
+        // accumulated outside that domain either reverts toIndex -- and a reverting update rolls back the
+        // verifier's nonce, so the feed freezes at a stale price -- or silently saturates the published
+        // index while invisible latent state builds up that a genuine reversal must first unwind before
+        // the price responds.
+        (int256 minZ, int256 maxZ) = TRANSFORM.zBounds();
+        _zSpaceIndex = (_zSpaceIndex + BASE_FN.zDelta(prediction)).clamp(minZ, maxZ);
         _index = TRANSFORM.toIndex(_zSpaceIndex);
 
         emit IndexUpdated(_index);

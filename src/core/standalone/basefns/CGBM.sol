@@ -2,13 +2,26 @@
 pragma solidity 0.8.30;
 
 import {IBaseFn} from "../../../interfaces/IBaseFn.sol";
-import {HALF_WAD, WAD} from "../../../libraries/Constants.sol";
+import {EXP_OVERFLOW, HALF_WAD, WAD} from "../../../libraries/Constants.sol";
 import {CallerBound} from "../../base/CallerBound.sol";
 import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title CGBM
-/// @notice A base function that transforms a binary prediction into a log return.
+/// @notice A base function that transforms a continuous prediction into a log return.
+/// @dev REPORTING-CADENCE SENSITIVITY: state evolves per report (each sample decays the EMAs and adds a
+///      full sample to effectiveN), so several lower-confidence reports are not economically equivalent
+///      to one aggregated report carrying the same information. Canonical reporting intervals and
+///      aggregation rules must be enforced by the signing/relaying pipeline; a relayer with discretion
+///      over report granularity or cadence can influence the path of the index.
+/// @dev ACCEPTED ROUNDING LIMITS: pHat and oneMinusPHat are two independent floor divisions, so their
+///      sum can be WAD - 1 (a one-wei probability deficit); deriving one side as WAD - pHat would assign
+///      every remainder to a single branch and risk a larger systematic bias than the deficit itself.
+///      Separately, a sufficiently long one-sided run can decay the opposite directional mass until pHat
+///      rounds to exactly 0 or 1, after which further same-direction reports produce no latent movement
+///      until an opposite report arrives -- the terminal rounding point of CGBM's intentionally
+///      diminishing same-direction response (reaching it takes thousands of consecutive max-confidence
+///      reports under production-style parameters).
 contract CGBM is CallerBound, IBaseFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -19,9 +32,13 @@ contract CGBM is CallerBound, IBaseFn {
     error InvalidScalingFactor();
     /// @notice Thrown when decay == 0 || decay > 1.
     error InvalidDecay();
+    /// @notice Thrown when alpha == 0. A zero exponent makes every non-neutral prediction a magnitude-one
+    ///         signal (binary-sign behavior); DGBM is the explicit binary-mode base function.
+    error InvalidAlpha();
     /// @notice Thrown when initialSigmaRatio == 0 or its squared variance prior (fSqDown) rounds to zero.
     error InvalidInitialSigmaRatio();
-    /// @notice Thrown when minVariance == 0.
+    /// @notice Thrown when minVariance is zero, so large that the floored sigma rounds to zero (a frozen
+    ///         beacon), or so small that the floored sigma exceeds the safe per-report latent delta.
     error InvalidMinVariance();
     /// @notice Thrown when the derived SCALED_SIGMA_BASE rounds to zero (dust sigmaBase * scalingFactor).
     error InvalidScaledSigmaBase();
@@ -59,6 +76,7 @@ contract CGBM is CallerBound, IBaseFn {
     ) CallerBound(binder) {
         if (sigmaBase == 0) revert InvalidSigmaBase();
         if (scalingFactor == 0) revert InvalidScalingFactor();
+        if (alpha == 0) revert InvalidAlpha();
         // decay == 0 clears prior state on every update
         if (decay == 0 || decay > WAD) revert InvalidDecay();
         if (initialSigmaRatio == 0) revert InvalidInitialSigmaRatio();
@@ -67,6 +85,15 @@ contract CGBM is CallerBound, IBaseFn {
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
         // reject derived dust: a zero scaled base sigma can never produce a nonzero return
         if (SCALED_SIGMA_BASE == 0) revert InvalidScaledSigmaBase();
+
+        // Sigma at the variance floor is the LARGEST sigma any report can use (varianceFactor is floored at
+        // minVariance). Reject configs where that ceiling is degenerate: a floored sigma of zero freezes
+        // every report, and a floored sigma above the transform-safe z domain lets a single report's latent
+        // delta traverse the entire supported exponentiation range. Deeper transform/price-domain validation
+        // belongs in deployment tooling.
+        uint256 sigmaAtFloor = SCALED_SIGMA_BASE.divWad(minVariance.sqrtWad());
+        if (sigmaAtFloor == 0 || sigmaAtFloor > uint256(EXP_OVERFLOW)) revert InvalidMinVariance();
+
         ALPHA = alpha.toInt256();
         DECAY = decay;
         MIN_VARIANCE = minVariance;
@@ -81,6 +108,20 @@ contract CGBM is CallerBound, IBaseFn {
     }
 
     /// @inheritdoc IBaseFn
+    /// @dev Prices each observation from a shared pre-observation snapshot: pHat and sigma are derived before
+    ///      the current sample is folded in, so the positive and negative counterfactual branches use the same
+    ///      values, the probability-weighted latent update is neutral (E[dz | state] == 0), AND the variance
+    ///      factor ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN is the online estimate of the
+    ///      symmetric formula's conditional second moment, so sigma = SCALED_SIGMA_BASE / sqrt(varianceFactor)
+    ///      normalizes E[(dz)^2 | state] to sigmaBase^2. Both hold exactly in the accurate-estimator limit; the
+    ///      residual is the estimator's own O(1 / effectiveN) tracking error, which vanishes as memory grows.
+    ///      The sample is incorporated into the accumulators only after pricing, for the next report.
+    ///      Zero LATENT drift is not zero PRICE drift under a nonlinear transform. Unbounded
+    ///      (initialIndex * e^z) is meant to be a price-martingale but is not -- exp is convex, so
+    ///      E[exp(dz)] > 1 (Jensen) and the price drifts upward; prefer Bounded or keep per-update moves
+    ///      small. Bounded (sigmoid) is intentionally not a price-martingale: its curvature mean-reverts
+    ///      toward the midpoint (the desired behavior), the only caveat being a thin near-midpoint band
+    ///      where the guarantee is unproven and curvature ~ 0, hence negligible.
     function zDelta(uint256 prediction) external returns (int256) {
         _checkAuthorizedCaller();
 
@@ -94,26 +135,29 @@ contract CGBM is CallerBound, IBaseFn {
         // powWad(0) reverts via ln(0), so handle it explicitly as a zero-magnitude (no-signal) sample.
         uint256 m = normP == 0 ? 0 : normP.toInt256().powWad(ALPHA).toUint256();
 
-        // decay mUp and mDown, then add magnitude to the appropriate sum
+        // A prediction whose squared magnitude rounds to zero -- the exact-neutral sample (m == 0) or a dust
+        // magnitude below the minimum representable square -- carries no usable signal. Return zero WITHOUT
+        // mutating any accumulator: advancing the directional sums / effectiveN while the squared sums get no
+        // contribution shrinks the estimated variance and silently amplifies a later directional update.
+        uint256 mSq = m.mulWad(m);
+        if (mSq == 0) return 0;
+
+        // Age the estimator one step (time-based decay), independent of the observation's direction.
         mUp = DECAY.mulWad(mUp);
         mDown = DECAY.mulWad(mDown);
-        pos ? mUp += m : mDown += m;
-
-        // pHat = mUp / (mUp + mDown), oneMinusPHat = mDown / (mUp + mDown)
-        uint256 mTotal = mUp + mDown;
-        uint256 pHat = mUp.divWad(mTotal);
-        uint256 oneMinusPHat = mDown.divWad(mTotal);
-
-        // variance scaling: normalize sigma so realized variance is approximately constant
-        uint256 mSq = m.mulWad(m);
-
-        // decay fSqUp and fSqDown, then add magnitude^2 to the appropriate sum
         fSqUp = DECAY.mulWad(fSqUp);
         fSqDown = DECAY.mulWad(fSqDown);
-        pos ? fSqUp += mSq : fSqDown += mSq;
+        effectiveN = DECAY.mulWad(effectiveN);
 
-        // decay effectiveN, then add 1
-        effectiveN = DECAY.mulWad(effectiveN) + WAD;
+        // Shared pre-observation snapshot: pHat and sigma are derived BEFORE this sample is folded in, so both
+        // counterfactual branches price off the same state and the probability-weighted latent update is
+        // neutral: E[dz | state] = pHat * (+m*sigma*(1 - pHat)) + (1 - pHat) * (-m*sigma*pHat) = 0.
+        // A near-memoryless decay can round both masses to zero after aging, leaving no directional history to
+        // price from; fall back to a neutral prior (pHat = 0.5) rather than dividing by zero on mTotal. The
+        // shared-snapshot neutrality still holds (0.5*(+m*sigma*0.5) + 0.5*(-m*sigma*0.5) == 0).
+        uint256 mTotal = mUp + mDown;
+        uint256 pHat = mTotal == 0 ? HALF_WAD : mUp.divWad(mTotal);
+        uint256 oneMinusPHat = mTotal == 0 ? HALF_WAD : mDown.divWad(mTotal);
 
         // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
         uint256 varianceFactor =
@@ -123,18 +167,18 @@ contract CGBM is CallerBound, IBaseFn {
         if (varianceFactor < MIN_VARIANCE) varianceFactor = MIN_VARIANCE;
 
         // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
-        uint256 sqrtVariance = varianceFactor.sqrtWad();
-        uint256 sigma = SCALED_SIGMA_BASE.divWad(sqrtVariance);
+        uint256 sigma = SCALED_SIGMA_BASE.divWad(varianceFactor.sqrtWad());
 
-        // symmetric return formula: linear in pHat, so E[dz] == 0 (neutral in z-space).
-        // positive: magnitude * sigma * (1 - pHat)
-        // negative: -magnitude * sigma * pHat
-        // NOTE: E[dz] == 0 is only FIRST-ORDER neutral in price space. Under an exp-style transform an
-        // unbounded index needs E[exp(dz)] == 1, not E[dz] == 0; for any nonconstant zero-mean dz,
-        // E[exp(dz)] > 1, leaving a residual second-order upward drift ~= 0.5 * pHat * (1 - pHat) * (m*sigma)^2.
-        // Pair CGBM with the Bounded transform, or keep the per-update move size (m*sigma) small, so this
-        // drift stays negligible. See the Unbounded transform's neutrality caveat.
+        // symmetric return, priced off the shared snapshot:
+        // positive: magnitude * sigma * (1 - pHat); negative: -magnitude * sigma * pHat
         uint256 mSigma = m.mulWad(sigma);
-        return pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
+        int256 delta = pos ? mSigma.mulWad(oneMinusPHat).toInt256() : -mSigma.mulWad(pHat).toInt256();
+
+        // Fold the observation into the accumulators AFTER pricing, for the next report.
+        pos ? mUp += m : mDown += m;
+        pos ? fSqUp += mSq : fSqDown += mSq;
+        effectiveN += WAD;
+
+        return delta;
     }
 }
