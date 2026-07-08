@@ -78,6 +78,41 @@ contract StandaloneBeaconTest is Test {
         assertLt(beacon.index(), transform.toIndex(20e18), "first opposite report moves off the boundary");
     }
 
+    /// @dev The unbounded pairing (correctsDrift == true) must subtract the base function's per-update
+    ///      driftCorrection before accumulating z, so the exponentiated index is a martingale.
+    function test_Unbounded_SubtractsDriftCorrection() public {
+        MockBaseFn baseFn = new MockBaseFn(5e18);
+        baseFn.setDriftCorrection(2e18);
+        Unbounded transform = new Unbounded(WAD);
+        StandaloneBeacon beacon =
+            new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, WAD);
+
+        beacon.update("", abi.encode(_singleValueArray(0)));
+
+        // z = dz - c = 5e18 - 2e18 = 3e18
+        assertEq(beacon.index(), transform.toIndex(3e18), "unbounded index must reflect the corrected z");
+    }
+
+    /// @dev The bounded pairing (correctsDrift == false) keeps the raw increment; its sigmoid curvature is
+    ///      the intended mean-reversion, so the driftCorrection is ignored.
+    function test_Bounded_KeepsRawIncrement() public {
+        MockBaseFn baseFn = new MockBaseFn(5e18);
+        baseFn.setDriftCorrection(2e18);
+        Bounded transform = new Bounded(0, 100e18, WAD);
+        StandaloneBeacon beacon =
+            new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, 50e18);
+
+        beacon.update("", abi.encode(_singleValueArray(0)));
+
+        // z = dz = 5e18 (correction not applied)
+        assertEq(beacon.index(), transform.toIndex(5e18), "bounded index must reflect the raw z");
+    }
+
+    function test_TransformDriftFlags() public {
+        assertTrue(new Unbounded(WAD).correctsDrift(), "Unbounded opts into the Ito correction");
+        assertFalse(new Bounded(0, 100e18, WAD).correctsDrift(), "Bounded keeps the raw increment");
+    }
+
     function _singleValueArray(uint256 value) internal pure returns (uint256[] memory values) {
         values = new uint256[](1);
         values[0] = value;
@@ -106,6 +141,7 @@ contract MockPreprocessor is IPreprocessor {
 
 contract MockBaseFn is IBaseFn {
     int256 private _delta;
+    int256 private _driftCorrection;
 
     constructor(int256 delta) {
         _delta = delta;
@@ -115,7 +151,15 @@ contract MockBaseFn is IBaseFn {
         _delta = delta;
     }
 
+    function setDriftCorrection(int256 correction) external {
+        _driftCorrection = correction;
+    }
+
     function zDelta(uint256) external view returns (int256) {
         return _delta;
+    }
+
+    function driftCorrection() external view returns (int256) {
+        return _driftCorrection;
     }
 }

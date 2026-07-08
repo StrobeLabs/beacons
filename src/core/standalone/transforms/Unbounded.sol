@@ -8,9 +8,19 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title Unbounded
 /// @notice A transform that calculates an unbounded index value from a z-space index.
+/// @dev PRICE-NEUTRALITY: index = initialIndex * e^z is not a martingale for a zero-mean z process, since
+///      E[e^dz] > 1 for any nonconstant zero-mean dz (Jensen) -- the discrete image of the -σ²/2 Itô term.
+///      This transform therefore opts into the price-neutral correction (correctsDrift == true): the beacon
+///      subtracts the base function's per-update driftCorrection (c_t = ln E[e^dz | F]) before accumulating
+///      z, so the published index is a martingale (E[exp(dz - c_t) | F] == 1). The correction lives in the
+///      accumulation path, not here, because toIndex() is a pure function of z while the correction is a
+///      per-update, path-dependent term.
 contract Unbounded is ITransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
+
+    /// @inheritdoc ITransform
+    bool public constant correctsDrift = true;
 
     /// @notice Thrown when the initial index is zero, or when the reachable output range over the safe
     ///         z domain (initialIndex * e^z) would round to zero at the low end or exceed the supported

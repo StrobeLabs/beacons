@@ -63,6 +63,9 @@ contract CGBM is CallerBound, IBaseFn {
     uint256 public fSqDown;
     /// @notice Decay-adjusted sample size for variance calculation. Scaled by WAD.
     uint256 public effectiveN;
+    /// @notice Per-update price-neutral (Itô) correction c_t from the last zDelta, for the unbounded
+    ///         pairing. The beacon subtracts it so E[exp(dz - c_t) | F] = 1. Scaled by WAD (signed).
+    int256 public driftCorrection;
 
     /// @dev All scalar parameters are scaled by WAD. `binder` is the only address allowed to call bind().
     constructor(
@@ -140,7 +143,10 @@ contract CGBM is CallerBound, IBaseFn {
         // mutating any accumulator: advancing the directional sums / effectiveN while the squared sums get no
         // contribution shrinks the estimated variance and silently amplifies a later directional update.
         uint256 mSq = m.mulWad(m);
-        if (mSq == 0) return 0;
+        if (mSq == 0) {
+            driftCorrection = 0;
+            return 0;
+        }
 
         // Age the estimator one step (time-based decay), independent of the observation's direction.
         mUp = DECAY.mulWad(mUp);
@@ -162,12 +168,21 @@ contract CGBM is CallerBound, IBaseFn {
         // varianceFactor = ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN
         uint256 varianceFactor =
             (oneMinusPHat.mulWad(oneMinusPHat).mulWad(fSqUp) + pHat.mulWad(pHat).mulWad(fSqDown)).divWad(effectiveN);
+        // the raw factor is the online estimate of E[m^2 * branch^2 | F]; the floor below only guards sigma
+        uint256 rawVarianceFactor = varianceFactor;
 
         // floor the variance so a one-sided or all-neutral run cannot round it to zero and revert divWad below
         if (varianceFactor < MIN_VARIANCE) varianceFactor = MIN_VARIANCE;
 
         // sigma = sigmaBase * scalingFactor / sqrt(varianceFactor)
         uint256 sigma = SCALED_SIGMA_BASE.divWad(varianceFactor.sqrtWad());
+
+        // second-order price-neutral (Itô) correction for the unbounded pairing:
+        // c_t = 0.5 * E[dz^2 | F] = 0.5 * sigma^2 * rawVarianceFactor. Under variance scaling this reduces to
+        // the constant 0.5 * SCALED_SIGMA_BASE^2. The exact c_t needs the full magnitude distribution, which
+        // the estimator does not track, so this is second order. The beacon subtracts it only when the
+        // transform opts in.
+        driftCorrection = (sigma.mulWad(sigma).mulWad(rawVarianceFactor) / 2).toInt256();
 
         // symmetric return, priced off the shared snapshot:
         // positive: magnitude * sigma * (1 - pHat); negative: -magnitude * sigma * pHat

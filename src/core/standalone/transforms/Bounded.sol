@@ -19,6 +19,11 @@ contract Bounded is ITransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
+    /// @inheritdoc ITransform
+    /// @dev The sigmoid's curvature is the intended mean-reversion, so Bounded keeps the raw (z-neutral)
+    ///      increment rather than the price-neutral (Itô) correction.
+    bool public constant correctsDrift = false;
+
     /// @notice Thrown when maxIndex is too large.
     error MaxIndexTooLarge();
     /// @notice Thrown when minIndex >= maxIndex.

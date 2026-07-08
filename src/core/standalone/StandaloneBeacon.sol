@@ -22,6 +22,9 @@ contract StandaloneBeacon is IStandaloneBeacon {
     IPreprocessor private immutable PREPROCESSOR;
     IBaseFn private immutable BASE_FN;
     ITransform private immutable TRANSFORM;
+    /// @dev Cached TRANSFORM.correctsDrift(): whether to subtract the base function's per-update Itô
+    ///      correction before accumulating z, making the published index a martingale.
+    bool private immutable CORRECTS_DRIFT;
 
     uint256 private _index;
     int256 private _zSpaceIndex;
@@ -38,6 +41,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
         PREPROCESSOR = _preprocessor;
         BASE_FN = _baseFn;
         TRANSFORM = _transform;
+        CORRECTS_DRIFT = _transform.correctsDrift();
         // Clamp the seed too: toZSpace of a valid near-edge index can land outside the transform's
         // meaningful domain, which would recreate hidden latent state at bootstrap (see update()).
         (int256 minZ, int256 maxZ) = _transform.zBounds();
@@ -98,7 +102,12 @@ contract StandaloneBeacon is IStandaloneBeacon {
         // index while invisible latent state builds up that a genuine reversal must first unwind before
         // the price responds.
         (int256 minZ, int256 maxZ) = TRANSFORM.zBounds();
-        _zSpaceIndex = (_zSpaceIndex + BASE_FN.zDelta(prediction)).clamp(minZ, maxZ);
+        // Price-neutral (Itô) correction: for a drift-correcting transform (Unbounded), subtract the base
+        // function's per-update c_t so the exponentiated index is a martingale, E[exp(dz - c_t) | F] == 1.
+        // Bounded keeps the raw increment (its curvature is the intended mean-reversion).
+        int256 dz = BASE_FN.zDelta(prediction);
+        if (CORRECTS_DRIFT) dz -= BASE_FN.driftCorrection();
+        _zSpaceIndex = (_zSpaceIndex + dz).clamp(minZ, maxZ);
         _index = TRANSFORM.toIndex(_zSpaceIndex);
 
         emit IndexUpdated(_index);
