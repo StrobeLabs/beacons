@@ -62,13 +62,7 @@ contract DiscreteAllocation is IGroupFn {
 
         updateMagnitudes = new uint256[](NUM_RELEVANT_CLASSES);
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
-            // inverse-weight the winner by its unconditional baseline probability: updateMag = scaledSigmaBase / classProb.
-            // This equalizes the EXPECTED z-space movement per class (classProb * updateMag == scaledSigmaBase), but NOT
-            // the expected allocation once a nonlinear group transform is applied. Softmax is nonlinear, so equal expected
-            // z-updates do not cancel in price space (E[softmax(z + dz)] != softmax(z + E[dz])). Under DiscreteAllocation +
-            // Softmax, expect a systematic drift toward common (high-baseline) classes even on a perfectly calibrated
-            // stream. Restrict the class-probability / steepness ranges to where the drift is negligible, or use a group
-            // function calibrated to be a martingale directly in allocation space.
+            // inverse-weight the winner by its unconditional baseline probability: updateMag = scaledSigmaBase / classProb
             updateMagnitudes[i] = scaledSigmaBase.divWad(classProbs[i + 1]);
         }
     }
