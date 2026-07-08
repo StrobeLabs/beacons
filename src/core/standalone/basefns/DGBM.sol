@@ -34,6 +34,9 @@ contract DGBM is CallerBound, IBaseFn {
     uint256 public nUp;
     /// @notice Decay-adjusted negative classification count. Scaled by WAD.
     uint256 public nDown;
+    /// @notice Per-update price-neutral (Itô) correction c_t from the last zDelta, for the unbounded
+    ///         pairing. The beacon subtracts it so E[exp(dz - c_t) | F] = 1. Scaled by WAD (signed).
+    int256 public driftCorrection;
 
     /// @dev All scalar parameters are scaled by WAD. `binder` is the only address allowed to call bind().
     constructor(uint256 sigmaBase, uint256 scalingFactor, uint256 decay, uint256 initialPositiveRate, address binder)
@@ -65,9 +68,16 @@ contract DGBM is CallerBound, IBaseFn {
         else if (prediction == WAD) pos = true;
         else revert InvalidPrediction();
 
-        // decay nUp and nDown, then increment the appropriate classification count
-        nUp = DECAY.mulWad(nUp);
-        nDown = DECAY.mulWad(nDown);
+        // decay nUp and nDown to the pre-observation snapshot (F_{t-1}-measurable)
+        uint256 aUp = DECAY.mulWad(nUp);
+        uint256 aDown = DECAY.mulWad(nDown);
+
+        // exact price-neutral (Itô) correction, priced off the snapshot before the sample is folded in
+        driftCorrection = _driftCorrection(aUp, aDown);
+
+        // fold the observation into the appropriate classification count
+        nUp = aUp;
+        nDown = aDown;
         pos ? nUp += WAD : nDown += WAD;
 
         // positiveRate = nUp / (nUp + nDown)
@@ -77,5 +87,19 @@ contract DGBM is CallerBound, IBaseFn {
         // positive: sigmaBase * scalingFactor * (1 - positiveRate)
         // negative: -sigmaBase * scalingFactor * positiveRate
         return pos ? SCALED_SIGMA_BASE.mulWad(WAD - posRate).toInt256() : -SCALED_SIGMA_BASE.mulWad(posRate).toInt256();
+    }
+
+    /// @notice Exact price-neutral (Itô) correction c_t = ln E[exp(dz) | F_{t-1}] from the pre-observation
+    ///         masses. Both counterfactual branch returns are F_{t-1}-measurable, so the two-point log-MGF is
+    ///         closed form (the discrete -σ²/2). DGBM applies no variance scaling, so this is exact.
+    function _driftCorrection(uint256 aUp, uint256 aDown) private view returns (int256) {
+        uint256 n = aUp + aDown;
+        // counterfactual branch returns: up = SCALED_SIGMA_BASE * aDown/(n+WAD), down = -SCALED_SIGMA_BASE * aUp/(n+WAD)
+        int256 upRet = SCALED_SIGMA_BASE.mulWad(aDown.divWad(n + WAD)).toInt256();
+        int256 downRet = -SCALED_SIGMA_BASE.mulWad(aUp.divWad(n + WAD)).toInt256();
+        uint256 p = aUp.divWad(n);
+        // c = ln( p * e^up + (1 - p) * e^down )
+        uint256 mgf = p.mulWad(uint256(upRet.expWad())) + (WAD - p).mulWad(uint256(downRet.expWad()));
+        return mgf.toInt256().lnWad();
     }
 }

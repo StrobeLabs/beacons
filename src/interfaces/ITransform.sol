@@ -22,4 +22,13 @@ interface ITransform {
     /// @return minZ The lowest meaningful z-space index. Scaled by WAD.
     /// @return maxZ The highest meaningful z-space index. Scaled by WAD.
     function zBounds() external view returns (int256 minZ, int256 maxZ);
+
+    /// @notice Whether the beacon should subtract the base function's per-update drift correction before
+    ///         this transform, so the published index is a martingale.
+    /// @dev True only for transforms whose curvature would otherwise inject a Jensen drift into the index
+    ///      (Unbounded). The bounded sigmoid's curvature is the intended mean-reversion, so it returns false.
+    ///      toIndex() cannot apply the correction itself: it is a pure function of z, whereas the correction
+    ///      is a per-update, path-dependent term folded into z at accumulation.
+    /// @return corrects Whether the drift correction applies.
+    function correctsDrift() external view returns (bool);
 }
