@@ -94,6 +94,10 @@ contract DGBM is CallerBound, IBaseFn {
     ///         closed form (the discrete -σ²/2). DGBM applies no variance scaling, so this is exact.
     function _driftCorrection(uint256 aUp, uint256 aDown) private view returns (int256) {
         uint256 n = aUp + aDown;
+        // A near-memoryless DECAY can round both post-decay masses to zero, leaving no directional history to
+        // price from. Both branch returns are then zero (their numerators aUp, aDown are zero), so the update
+        // is a no-op and its correction is zero; return early to avoid dividing by n == 0 in the prior below.
+        if (n == 0) return 0;
         // counterfactual branch returns: up = SCALED_SIGMA_BASE * aDown/(n+WAD), down = -SCALED_SIGMA_BASE * aUp/(n+WAD)
         int256 upRet = SCALED_SIGMA_BASE.mulWad(aDown.divWad(n + WAD)).toInt256();
         int256 downRet = -SCALED_SIGMA_BASE.mulWad(aUp.divWad(n + WAD)).toInt256();

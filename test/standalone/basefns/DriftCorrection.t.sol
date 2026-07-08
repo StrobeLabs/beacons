@@ -29,6 +29,15 @@ contract DriftCorrectionTest is Test {
         assertEq(up.driftCorrection(), down.driftCorrection(), "c_t depends only on F_{t-1}, not the observation");
     }
 
+    function test_DGBM_DriftCorrection_NearMemorylessDecayDoesNotRevert() public {
+        // A near-memoryless decay rounds both post-decay masses to zero (n == 0 in the correction). The update
+        // is then a no-op; the correction must be zero rather than reverting on a divide-by-zero prior.
+        DGBM d = new DGBM(0.1e18, WAD, 1, HALF_WAD, address(this));
+        d.bind(address(this));
+        assertEq(d.zDelta(WAD), int256(0), "no directional history -> zero update");
+        assertEq(d.driftCorrection(), int256(0), "and zero correction, no revert");
+    }
+
     function test_CGBM_DriftCorrection_SignalPositive_NoSignalZero() public {
         CGBM c = _cgbm();
         c.zDelta(WAD); // full-confidence signal
