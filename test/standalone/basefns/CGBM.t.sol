@@ -201,4 +201,47 @@ contract CGBMTest is Test {
         // pHat = 0.5 fallback keeps the weighted branch update at 0 exactly (H-08 neutrality preserved)
         assertEq(deltaPos + deltaNeg, 0, "neutral prior must keep the weighted branch update at 0");
     }
+
+    /// @dev From any reachable pre-state, a stronger same-direction prediction must never produce a SMALLER
+    ///      latent move than a weaker one. Folding the current sample into the variance BEFORE pricing could
+    ///      shrink sigma by more than the larger magnitude grew the return, inverting confidence ordering; the
+    ///      pre-observation snapshot removes the sample's effect on sigma/pHat, so the move is proportional to
+    ///      the magnitude alone. Two beacons replay an identical fuzzed history into a shared pre-state, then
+    ///      each takes one same-direction report; the more confident report's |zDelta| must dominate.
+    function testFuzz_SameDirectionMagnitude_MonotonicInConfidence(
+        uint256 decay,
+        uint256[8] memory history,
+        uint256 magWeak,
+        uint256 magStrong,
+        bool positive
+    ) public {
+        decay = bound(decay, 1, WAD); // full valid decay range, including the near-memoryless regime
+        CGBM weak = _newBound(decay);
+        CGBM strong = _newBound(decay);
+
+        // replay an identical arbitrary history on both instances -> identical reachable pre-state
+        for (uint256 i = 0; i < history.length; i++) {
+            uint256 p = bound(history[i], 0, WAD);
+            weak.zDelta(p);
+            strong.zDelta(p);
+        }
+
+        // Two same-direction confidences with magStrong >= magWeak. normP = |2p - WAD| is the confidence
+        // magnitude; map it back onto one side of HALF_WAD so both reports share a direction. With p =
+        // HALF_WAD +/- n/2, normP == n rounded down to even, which stays monotonic in n.
+        uint256 nWeak = bound(magWeak, 1, WAD);
+        uint256 nStrong = bound(magStrong, nWeak, WAD);
+        uint256 predWeak = positive ? HALF_WAD + nWeak / 2 : HALF_WAD - nWeak / 2;
+        uint256 predStrong = positive ? HALF_WAD + nStrong / 2 : HALF_WAD - nStrong / 2;
+
+        // identical pre-state -> sigma and pHat are shared, so the move depends only on the confidence
+        uint256 moveWeak = _abs(weak.zDelta(predWeak));
+        uint256 moveStrong = _abs(strong.zDelta(predStrong));
+
+        assertGe(moveStrong, moveWeak, "stronger same-direction prediction must not move the index less");
+    }
+
+    function _abs(int256 x) private pure returns (uint256) {
+        return x < 0 ? uint256(-x) : uint256(x);
+    }
 }
