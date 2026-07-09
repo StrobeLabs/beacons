@@ -26,6 +26,16 @@ contract DiscreteAllocation is IGroupFn {
     error InvalidScaleFactor();
     /// @notice Thrown when decay is zero or greater than WAD.
     error InvalidDecay();
+    /// @notice Thrown when a class's per-update magnitude exceeds MAX_UPDATE_MAGNITUDE, i.e. the config
+    ///         would leave a non-negligible structural allocation drift (see the update-magnitude comment).
+    error UpdateMagnitudeTooLarge();
+
+    /// @notice Upper bound on any relevant class's per-update z-magnitude (scaledSigmaBase / classProb).
+    ///         Chosen so the residual structural allocation drift stays negligible: the misallocation scales
+    ///         ~linearly with this magnitude, and at this cap it is under ~0.5% worst case over the class
+    ///         counts and memory settings studied. Use a smaller sigmaBase * scaleFactor for a tighter bound.
+    ///         Scaled by WAD.
+    uint256 internal constant MAX_UPDATE_MAGNITUDE = 0.02e18;
 
     /// @notice The number of indices in the family.
     uint256 public immutable NUM_CLASSES;
@@ -62,8 +72,19 @@ contract DiscreteAllocation is IGroupFn {
 
         updateMagnitudes = new uint256[](NUM_RELEVANT_CLASSES);
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
-            // inverse-weight the winner by its unconditional baseline probability: updateMag = scaledSigmaBase / classProb
+            // Inverse-weight the winner by its unconditional baseline probability: updateMag = scaledSigmaBase / classProb.
+            // This equalizes the EXPECTED z-space movement per class (classProb * updateMag == scaledSigmaBase), but NOT
+            // the expected allocation once the nonlinear Softmax transform is applied (E[softmax(z + dz)] != softmax(z +
+            // E[dz])). The residual is a second-order allocation-space drift D_i = 0.5 * I_i * (V_i - 2 C_i - W + 2 Q)
+            // (Sigma = update covariance) whose magnitude grows with the per-update move. It cannot be cancelled cheaply:
+            // subtracting it removes the stabilizing Softmax reversion (a bounded index has no free martingale, and doing
+            // so drives the allocation to a corner), and there is no fair-by-design reweighting, since a winner drawn from
+            // classProbs has intrinsically class-dependent update statistics. Instead we bound it -- the structural
+            // misallocation scales ~linearly with the per-update magnitude, so capping updateMagnitudes keeps it
+            // negligible. What remains is the benign, class-agnostic curvature reversion toward the uniform allocation
+            // (the allocation analog of the Bounded transform's intended sigmoid mean-reversion).
             updateMagnitudes[i] = scaledSigmaBase.divWad(classProbs[i + 1]);
+            if (updateMagnitudes[i] > MAX_UPDATE_MAGNITUDE) revert UpdateMagnitudeTooLarge();
         }
     }
 

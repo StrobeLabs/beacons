@@ -9,6 +9,13 @@ import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title Softmax
 /// @notice A group transform that applies a softmax function to convert a set of z-space indices beacon indices.
+/// @dev NEUTRALITY CAVEAT: softmax is nonlinear, so equal EXPECTED z-space inputs do not produce equal expected
+///      outputs (E[softmax(z + dz)] != softmax(z + E[dz])). A group function whose updates are balanced only in
+///      z-space (e.g. DiscreteAllocation's inverse-probability weighting) drifts in allocation space under this
+///      transform. This cannot be cancelled by forcing a martingale: a bounded index driven to zero drift
+///      degenerates to a simplex corner, and the second-order drift is the stabilizing curvature reversion toward
+///      uniform (the intended, favor-no-class behavior). The residual is bounded instead by keeping the paired
+///      group function's per-update magnitude small (see DiscreteAllocation's MAX_UPDATE_MAGNITUDE cap).
 contract Softmax is BaseGroupTransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
