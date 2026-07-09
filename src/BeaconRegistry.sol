@@ -7,6 +7,8 @@ import {Ownable} from "@solady/src/auth/Ownable.sol";
 
 /// @title BeaconRegistry
 /// @notice A registry for beacons
+/// @dev CONFIGURATION SAFETY: constructors and factories enforce only local type/nonzero checks, not a full
+///      economically-safe parameter envelope, so the registrar must independently vet a beacon's config.
 contract BeaconRegistry is IBeaconRegistry, Ownable {
     /// @notice A mapping of beacon addresses to their registration status
     mapping(IBeacon beacon => bool registered) public beacons;
