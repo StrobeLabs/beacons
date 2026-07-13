@@ -65,8 +65,12 @@ contract CompositeBeacon is ICompositeBeacon {
     }
 
     /// @inheritdoc ITwAvg
+    /// @dev Extrapolates from the keeper-sampled `_lastIndex`, not a live `index()` recompute. Using the live
+    ///      composition here would let a constituent beacon updated just before this call backfill the whole
+    ///      interval since the last keeper `update()`, defeating the manipulation resistance the TWAP exists to
+    ///      provide. `_lastIndex` bounds the extrapolation to the keeper cadence.
     function twAvg(uint32 secondsAgo) external view returns (uint256) {
-        return _twAvgState.timeWeightedAvg(secondsAgo, uint32(block.timestamp), index());
+        return _twAvgState.timeWeightedAvg(secondsAgo, uint32(block.timestamp), _lastIndex);
     }
 
     /// @inheritdoc ICompositeBeacon
