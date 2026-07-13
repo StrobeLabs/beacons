@@ -143,15 +143,15 @@ contract MockBeacon is IBeacon {
         INDEX = index_;
     }
 
-    function index() external view returns (uint256) {
+    function index() external view override returns (uint256) {
         return INDEX;
     }
 
-    function twAvg(uint32) external view returns (uint256) {
+    function twAvg(uint32) external view override returns (uint256) {
         return INDEX;
     }
 
-    function increaseCardinalityCap(uint16) external {}
+    function increaseCardinalityCap(uint16) external override {}
 }
 
 /// @dev IBeacon whose index is settable, so a test can spike a constituent between calls.
@@ -166,13 +166,13 @@ contract MockMutableBeacon is IBeacon {
         _index = index_;
     }
 
-    function index() external view returns (uint256) {
+    function index() external view override returns (uint256) {
         return _index;
     }
 
-    function twAvg(uint32) external view returns (uint256) {
+    function twAvg(uint32) external view override returns (uint256) {
         return _index;
     }
 
-    function increaseCardinalityCap(uint16) external {}
+    function increaseCardinalityCap(uint16) external override {}
 }
