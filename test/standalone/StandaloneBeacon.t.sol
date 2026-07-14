@@ -9,6 +9,7 @@ import {IPreprocessor} from "../../src/interfaces/IPreprocessor.sol";
 import {IVerifier} from "../../src/interfaces/IVerifier.sol";
 import {EXP_OVERFLOW, Q96, WAD} from "../../src/libraries/Constants.sol";
 import {Test} from "forge-std/Test.sol";
+import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 contract StandaloneBeaconTest is Test {
     function test_BoundedInitialization_DoesNotSnapToMidpointOnFirstUpdate() public {
@@ -76,6 +77,32 @@ contract StandaloneBeaconTest is Test {
 
         beacon.update("", abi.encode(_singleValueArray(0))); // z = 20e18 - 5e18 = 15e18
         assertLt(beacon.index(), transform.toIndex(20e18), "first opposite report moves off the boundary");
+    }
+
+    /// @dev Regression: a neutral update must never snap the published index past uint128 (perp accrual
+    ///      narrows the beacon index to uint128). A wide Bounded range whose reachable maximum exceeds
+    ///      uint128 is now rejected at construction, so the bricking config below cannot be built...
+    function test_BoundedReachableMax_RejectedAtConstruction() public {
+        // maxIndex = 2e56 is constructor-valid under MaxIndexTooLarge (< type(uint256).max / WAD) but its
+        // reachable maximum is ~2e56, far above uint128.max. Pre-fix, a beacon seeded below the reachable
+        // floor snapped to ~4e47 on the first neutral update and bricked every uint128-narrowing consumer.
+        vm.expectRevert(Bounded.ReachableIndexOutOfRange.selector);
+        new Bounded(0, 2e56, WAD);
+    }
+
+    /// @dev ...and for the largest reachable-safe range, a neutral update keeps the published index within
+    ///      uint128, so index().toUint128() (the perp-accrual narrowing) never reverts.
+    function test_BoundedNeutralUpdate_StaysWithinUint128() public {
+        Bounded transform = new Bounded(0, uint256(type(uint128).max), WAD);
+        uint256 initialIndex = 2e38; // < uint128.max and a valid toZSpace input
+        StandaloneBeacon beacon = new StandaloneBeacon(
+            new MockVerifier(), new MockPreprocessor(), new MockBaseFn(0), transform, initialIndex
+        );
+
+        beacon.update("", abi.encode(_singleValueArray(0))); // neutral report, dz == 0
+
+        assertLe(beacon.index(), uint256(type(uint128).max), "reachable output fits uint128");
+        SafeCastLib.toUint128(beacon.index()); // mirrors perp accrual's narrowing; must not revert
     }
 
     /// @dev The unbounded pairing (correctsDrift == true) must subtract the base function's per-update
