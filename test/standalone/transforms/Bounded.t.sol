@@ -12,11 +12,14 @@ contract BoundedTest is Test {
     using SafeCastLib for *;
 
     uint256 public immutable LARGEST_MAX_INDEX = type(uint256).max / WAD;
+    // Largest maxIndex whose reachable output still fits uint128: the reachable maximum is strictly below
+    // maxIndex, so maxIndex == type(uint128).max always passes the constructor's reachable-output guard.
+    uint256 public constant LARGEST_REACHABLE_MAX_INDEX = uint256(type(uint128).max);
     uint256 public immutable LARGEST_STEEPNESS = type(int256).max.toUint256();
-    uint256 public constant MAX_ROUNDTRIP_MAX_INDEX = 1e50;
+    uint256 public constant MAX_ROUNDTRIP_MAX_INDEX = 1e38;
 
     function testFuzz_toIndex(uint256 minIndex, uint256 maxIndex, uint256 steepness, int256 zSpaceIndex) public {
-        maxIndex = bound(maxIndex, 1, LARGEST_MAX_INDEX);
+        maxIndex = bound(maxIndex, 1, LARGEST_REACHABLE_MAX_INDEX);
         minIndex = bound(minIndex, 0, maxIndex - 1);
         steepness = bound(steepness, 1, LARGEST_STEEPNESS);
 
@@ -62,7 +65,7 @@ contract BoundedTest is Test {
     function testFuzz_toZSpace_Reverts_OnBounds(uint256 minIndex, uint256 maxIndex, uint256 steepness, bool useMax)
         public
     {
-        maxIndex = bound(maxIndex, 2, LARGEST_MAX_INDEX);
+        maxIndex = bound(maxIndex, 2, LARGEST_REACHABLE_MAX_INDEX);
         minIndex = bound(minIndex, 0, maxIndex - 1);
         steepness = bound(steepness, 1, LARGEST_STEEPNESS);
 
@@ -70,6 +73,28 @@ contract BoundedTest is Test {
 
         vm.expectRevert(Bounded.InvalidIndex.selector);
         transform.toZSpace(useMax ? maxIndex : minIndex);
+    }
+
+    /// @dev A config whose reachable maximum over the safe z domain exceeds uint128 is rejected: perp
+    ///      accrual narrows the beacon index to uint128, so otherwise a single neutral update could snap
+    ///      the published index past the cast and brick every market action.
+    function testFuzz_ReachableIndexOutOfRange(uint256 minIndex, uint256 maxIndex, uint256 steepness) public {
+        minIndex = bound(minIndex, 0, LARGEST_REACHABLE_MAX_INDEX);
+        // range >= 4 * uint128.max forces reachableMax = minIndex + range * sigmoid(EXP_OVERFLOW) above
+        // uint128 (sigmoid(EXP_OVERFLOW) ~ 1 - 2e-9), independent of minIndex and steepness.
+        maxIndex = bound(maxIndex, minIndex + 4 * LARGEST_REACHABLE_MAX_INDEX, LARGEST_MAX_INDEX);
+        steepness = bound(steepness, 1, LARGEST_STEEPNESS);
+
+        vm.expectRevert(Bounded.ReachableIndexOutOfRange.selector);
+        new Bounded(minIndex, maxIndex, steepness);
+    }
+
+    /// @dev The reachable maximum is strictly below maxIndex, so maxIndex == uint128.max is accepted and
+    ///      every reachable output (toIndex saturates at EXP_OVERFLOW) fits uint128.
+    function test_ReachableIndex_AcceptsAtUint128Boundary() public {
+        Bounded transform = new Bounded(0, LARGEST_REACHABLE_MAX_INDEX, WAD);
+        // 1e36 * WAD saturates the clamp at EXP_OVERFLOW, so toIndex returns the reachable maximum.
+        assertLe(transform.toIndex(1e36), LARGEST_REACHABLE_MAX_INDEX, "reachable max fits uint128");
     }
 
     function testFuzz_MaxIndexTooLarge(uint256 minIndex, uint256 maxIndex, uint256 steepness) public {

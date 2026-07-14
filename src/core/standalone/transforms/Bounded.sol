@@ -32,6 +32,9 @@ contract Bounded is ITransform {
     error InvalidSteepness();
     /// @notice Thrown when index is outside the finite invertible range.
     error InvalidIndex();
+    /// @notice Thrown when the reachable index over the safe z domain would exceed uint128 -- the domain
+    ///         perp accrual narrows the beacon index to.
+    error ReachableIndexOutOfRange();
 
     /// @notice The minimum index value.
     uint256 public immutable MIN_INDEX;
@@ -47,8 +50,19 @@ contract Bounded is ITransform {
         if (minIndex >= maxIndex) revert MinGreaterThanMax();
         if (steepness == 0) revert InvalidSteepness();
 
+        uint256 range = maxIndex - minIndex;
+
+        // Bound the reachable output. toIndex clamps z * steepness to [EXP_UNDERFLOW, EXP_OVERFLOW], so the
+        // published index is confined to the sigmoid image over that range regardless of steepness or the
+        // stored seed; the reachable maximum is minIndex + range * sigmoid(EXP_OVERFLOW). Perp accrual
+        // narrows the beacon index to uint128, so a config whose reachable maximum exceeds uint128 lets a
+        // single neutral update snap the published index past the cast and brick every market action
+        // (touch, trade, maker adjustment, liquidation, and the setBeacon recovery path all accrue first).
+        // Reject it here -- mirrors Unbounded's reachable-output guard.
+        if (_indexAt(EXP_OVERFLOW, minIndex, range) > type(uint128).max) revert ReachableIndexOutOfRange();
+
         MIN_INDEX = minIndex;
-        INDEX_RANGE = maxIndex - minIndex;
+        INDEX_RANGE = range;
         STEEPNESS = steepness.toInt256();
     }
 
@@ -56,10 +70,15 @@ contract Bounded is ITransform {
     function toIndex(int256 zSpaceIndex) external view returns (uint256) {
         // adjZ = z * steepness
         int256 adjZ = zSpaceIndex.sMulWad(STEEPNESS).clamp(EXP_UNDERFLOW, EXP_OVERFLOW);
-        // sigmoid = 1 / (1 + e^(-adjZ))
+        return _indexAt(adjZ, MIN_INDEX, INDEX_RANGE);
+    }
+
+    /// @dev Index at an exponent already clamped to [EXP_UNDERFLOW, EXP_OVERFLOW]:
+    ///      minIndex + range * sigmoid(adjZ), with sigmoid = 1 / (1 + e^(-adjZ)). Shared by toIndex and the
+    ///      constructor's reachable-output guard so both evaluate the exact same forward math.
+    function _indexAt(int256 adjZ, uint256 minIndex, uint256 range) private pure returns (uint256) {
         uint256 sigmoid = INT_WAD.sDivWad(INT_WAD + (-adjZ).expWad()).toUint256();
-        // index = minIndex + (maxIndex - minIndex) * sigmoid
-        return MIN_INDEX + INDEX_RANGE.mulWad(sigmoid);
+        return minIndex + range.mulWad(sigmoid);
     }
 
     /// @inheritdoc ITransform
