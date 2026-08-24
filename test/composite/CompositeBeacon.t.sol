@@ -45,7 +45,33 @@ contract CompositeBeaconTest is Test {
 
     function test_Index_StillComposesReferenceBeacons() public {
         CompositeBeacon beacon = _newBeacon(keeper);
+        (uint256 index, uint256 updatedAt) = beacon.indexWithTimestamp();
         assertEq(beacon.index(), 350);
+        assertEq(index, 350);
+        assertEq(updatedAt, block.timestamp);
+    }
+
+    function test_IndexWithTimestamp_UsesLatestConstituentUpdate() public {
+        uint256 t0 = block.timestamp;
+        MockMutableBeacon a = new MockMutableBeacon(100);
+        MockMutableBeacon b = new MockMutableBeacon(250);
+        IBeacon[] memory refs = new IBeacon[](2);
+        refs[0] = a;
+        refs[1] = b;
+        CompositeBeacon beacon = new CompositeBeacon(refs, composer, keeper);
+
+        (uint256 index, uint256 updatedAt) = beacon.indexWithTimestamp();
+        assertEq(index, 350);
+        assertEq(updatedAt, t0);
+
+        uint256 t1 = t0 + 1 hours;
+        vm.warp(t1);
+        a.setIndex(150);
+
+        (index, updatedAt) = beacon.indexWithTimestamp();
+        assertEq(index, 400);
+        assertEq(updatedAt, t1);
+        assertEq(beacon.index(), 400);
     }
 
     function test_Update_RevertsWhenCallerIsNotKeeper() public {
@@ -138,13 +164,19 @@ contract CompositeBeaconTest is Test {
 /// @dev Minimal IBeacon returning a fixed index; the TwAvg surface is unused by CompositeBeacon.
 contract MockBeacon is IBeacon {
     uint256 private immutable INDEX;
+    uint256 private immutable UPDATED_AT;
 
     constructor(uint256 index_) {
         INDEX = index_;
+        UPDATED_AT = block.timestamp;
     }
 
     function index() external view override returns (uint256) {
         return INDEX;
+    }
+
+    function indexWithTimestamp() external view override returns (uint256, uint256) {
+        return (INDEX, UPDATED_AT);
     }
 
     function twAvg(uint32) external view override returns (uint256) {
@@ -157,17 +189,24 @@ contract MockBeacon is IBeacon {
 /// @dev IBeacon whose index is settable, so a test can spike a constituent between calls.
 contract MockMutableBeacon is IBeacon {
     uint256 private _index;
+    uint256 private _updatedAt;
 
     constructor(uint256 index_) {
         _index = index_;
+        _updatedAt = block.timestamp;
     }
 
     function setIndex(uint256 index_) external {
         _index = index_;
+        _updatedAt = block.timestamp;
     }
 
     function index() external view override returns (uint256) {
         return _index;
+    }
+
+    function indexWithTimestamp() external view override returns (uint256, uint256) {
+        return (_index, _updatedAt);
     }
 
     function twAvg(uint32) external view override returns (uint256) {

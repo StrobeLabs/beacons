@@ -16,11 +16,13 @@ contract MemberBeacon is IMemberBeacon {
     IGroupManager private immutable GROUP_MANAGER;
 
     uint256 private _index;
+    uint256 private _updatedAt;
     TwAvg.State private _twAvgState;
 
     constructor(IGroupManager _groupManager, uint256 _initialIndex) {
         GROUP_MANAGER = _groupManager;
         _index = _initialIndex;
+        _updatedAt = block.timestamp;
 
         _twAvgState.initialize(uint32(block.timestamp));
     }
@@ -33,6 +35,11 @@ contract MemberBeacon is IMemberBeacon {
     /// @inheritdoc IBeacon
     function index() external view returns (uint256) {
         return _index;
+    }
+
+    /// @inheritdoc IBeacon
+    function indexWithTimestamp() external view returns (uint256, uint256) {
+        return (_index, _updatedAt);
     }
 
     /// @inheritdoc ITwAvg
@@ -53,6 +60,7 @@ contract MemberBeacon is IMemberBeacon {
         _twAvgState.write(uint32(block.timestamp), _index);
 
         _index = nextIndex;
+        _updatedAt = block.timestamp;
 
         emit IndexUpdated(nextIndex);
     }

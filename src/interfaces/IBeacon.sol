@@ -13,4 +13,9 @@ interface IBeacon is ITwAvg {
     /// @notice Returns the beacon's current index value.
     /// @return index The current index value.
     function index() external view returns (uint256);
+
+    /// @notice Returns the beacon's index value along with the timestamp it was last updated.
+    /// @return index The latest index value.
+    /// @return updatedAt Timestamp at which the index was last updated.
+    function indexWithTimestamp() external view returns (uint256 index, uint256 updatedAt);
 }

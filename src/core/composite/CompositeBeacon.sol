@@ -57,11 +57,23 @@ contract CompositeBeacon is ICompositeBeacon {
     ///      that require synchronized basket pricing should use keeper-sampled snapshots, a TWAP (via
     ///      `twAvg`), or round/timestamp-aware composition rather than this raw live read.
     function index() public view returns (uint256) {
+        (uint256 index_,) = indexWithTimestamp();
+        return index_;
+    }
+
+    /// @inheritdoc IBeacon
+    function indexWithTimestamp() public view returns (uint256 index_, uint256 updatedAt) {
         uint256[] memory indices = new uint256[](REFERENCE_BEACON_COUNT);
+
         for (uint256 i = 0; i < REFERENCE_BEACON_COUNT; i++) {
-            indices[i] = _referenceBeacons[i].index();
+            uint256 t;
+            (indices[i], t) = _referenceBeacons[i].indexWithTimestamp();
+
+            // Use the latest update.
+            if (t > updatedAt) updatedAt = t;
         }
-        return COMPOSER.compose(indices);
+
+        index_ = COMPOSER.compose(indices);
     }
 
     /// @inheritdoc ITwAvg

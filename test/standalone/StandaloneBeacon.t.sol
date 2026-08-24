@@ -23,6 +23,25 @@ contract StandaloneBeaconTest is Test {
         assertApproxEqAbs(beacon.index(), initialIndex, initialIndex / 1e9 + 1);
     }
 
+    function test_IndexWithTimestamp_TracksLastAcceptedUpdate() public {
+        uint256 t0 = 1_000_000;
+        vm.warp(t0);
+        uint256 initialIndex = 25 * Q96;
+        StandaloneBeacon beacon = new StandaloneBeacon(
+            new MockVerifier(), new MockPreprocessor(), new MockBaseFn(0), new Bounded(0, 100 * Q96, WAD), initialIndex
+        );
+
+        (uint256 index, uint256 updatedAt) = beacon.indexWithTimestamp();
+        assertEq(index, initialIndex);
+        assertEq(updatedAt, t0);
+
+        vm.warp(t0 + 1 days);
+        beacon.update("", abi.encode(_singleValueArray(0)));
+
+        (, updatedAt) = beacon.indexWithTimestamp();
+        assertEq(updatedAt, t0 + 1 days);
+    }
+
     /// @dev A sequence of individually valid reports must not push the stored z outside the transform's
     ///      domain: pre-clamp, the third update reverts Unbounded.toIndex, and because the revert rolls
     ///      back the verifier nonce the feed freezes at a stale price forever. Post-clamp the update

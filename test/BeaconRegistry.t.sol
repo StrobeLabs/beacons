@@ -81,6 +81,11 @@ contract ToggleBeacon is IBeacon {
         return _index;
     }
 
+    function indexWithTimestamp() external view override returns (uint256, uint256) {
+        require(!_reverts, "index reverts");
+        return (_index, block.timestamp);
+    }
+
     function twAvg(uint32) external view override returns (uint256) {
         require(!_reverts, "twAvg reverts");
         return _index;

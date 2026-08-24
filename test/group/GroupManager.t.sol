@@ -11,6 +11,36 @@ import {Q96, WAD} from "../../src/libraries/Constants.sol";
 import {Test} from "forge-std/Test.sol";
 
 contract GroupManagerTest is Test {
+    function test_MemberBeacon_IndexWithTimestamp_TracksLastAcceptedUpdate() public {
+        uint256 t0 = 1_000_000;
+        vm.warp(t0);
+
+        Softmax transform = new Softmax(WAD, Q96);
+        int256[] memory initialZSpaceIndices = new int256[](3);
+        initialZSpaceIndices[0] = -1e18;
+        initialZSpaceIndices[1] = 0;
+        initialZSpaceIndices[2] = 1e18;
+        uint256[] memory initialIndices = transform.toIndices(initialZSpaceIndices);
+
+        GroupManager manager =
+            new GroupManager(initialIndices, new MockGroupVerifier(), new ConstantGroupFn(), transform);
+        IMemberBeacon[] memory beacons = manager.memberBeacons();
+
+        for (uint256 i = 0; i < beacons.length; i++) {
+            (uint256 index, uint256 updatedAt) = beacons[i].indexWithTimestamp();
+            assertEq(index, initialIndices[i]);
+            assertEq(updatedAt, t0);
+        }
+
+        vm.warp(t0 + 1 days);
+        manager.update("", abi.encode(_predictionArray(3)));
+
+        for (uint256 i = 0; i < beacons.length; i++) {
+            (, uint256 updatedAt) = beacons[i].indexWithTimestamp();
+            assertEq(updatedAt, t0 + 1 days);
+        }
+    }
+
     function test_SoftmaxInitialization_DoesNotResetIndicesOnFirstUpdate() public {
         Softmax transform = new Softmax(WAD, Q96);
         int256[] memory initialZSpaceIndices = new int256[](3);

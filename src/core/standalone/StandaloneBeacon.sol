@@ -27,6 +27,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
     bool private immutable CORRECTS_DRIFT;
 
     uint256 private _index;
+    uint256 private _updatedAt;
     int256 private _zSpaceIndex;
     TwAvg.State private _twAvgState;
 
@@ -47,6 +48,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
         (int256 minZ, int256 maxZ) = _transform.zBounds();
         _zSpaceIndex = FixedPointMathLib.clamp(_transform.toZSpace(_initialIndex), minZ, maxZ);
         _index = _initialIndex;
+        _updatedAt = block.timestamp;
 
         _twAvgState.initialize(uint32(block.timestamp));
         // the verifier and base function are CallerBound; the deployer (their binder) must bind them to
@@ -76,6 +78,11 @@ contract StandaloneBeacon is IStandaloneBeacon {
     /// @inheritdoc IBeacon
     function index() external view returns (uint256) {
         return _index;
+    }
+
+    /// @inheritdoc IBeacon
+    function indexWithTimestamp() external view returns (uint256, uint256) {
+        return (_index, _updatedAt);
     }
 
     /// @inheritdoc ITwAvg
@@ -109,6 +116,7 @@ contract StandaloneBeacon is IStandaloneBeacon {
         if (CORRECTS_DRIFT) dz -= BASE_FN.driftCorrection();
         _zSpaceIndex = (_zSpaceIndex + dz).clamp(minZ, maxZ);
         _index = TRANSFORM.toIndex(_zSpaceIndex);
+        _updatedAt = block.timestamp;
 
         emit IndexUpdated(_index);
     }
