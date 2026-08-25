@@ -76,7 +76,10 @@ contract DiscreteAllocationScript is Script, Test {
                 console.log("Update %d:", i);
                 for (uint256 j = 0; j < NUM_BEACONS; j++) {
                     console.log(
-                        "index[%d]: %18e prediction: %18e", j, beacons[j].index().divWad(INDEX_SCALE), prediction[j + 1]
+                        "index[%d]: %18e prediction: %18e",
+                        j,
+                        beacons[j].indexWithoutTimestamp().divWad(INDEX_SCALE),
+                        prediction[j + 1]
                     );
                 }
             } catch {

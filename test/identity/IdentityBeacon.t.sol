@@ -13,19 +13,19 @@ contract IdentityBeaconTwapTest is Test {
         arr[0] = value;
     }
 
-    function test_IndexWithTimestamp_TracksLastAcceptedUpdate() public {
+    function test_Index_TracksLastAcceptedUpdate() public {
         uint256 t0 = 1_000_000;
         vm.warp(t0);
         IdentityBeacon beacon = new IdentityBeacon(new MockIdentityVerifier(), 100);
 
-        (uint256 index, uint256 updatedAt) = beacon.indexWithTimestamp();
+        (uint256 index, uint256 updatedAt) = beacon.index();
         assertEq(index, 100);
         assertEq(updatedAt, t0);
 
         vm.warp(t0 + 1 days);
         beacon.update("", abi.encode(_singleValue(200)));
 
-        (index, updatedAt) = beacon.indexWithTimestamp();
+        (index, updatedAt) = beacon.index();
         assertEq(index, 200);
         assertEq(updatedAt, t0 + 1 days);
     }

@@ -47,7 +47,7 @@ contract BindingIntegrationTest is Test {
         verifier.verify(proof, inputs);
 
         beacon.update(proof, inputs);
-        assertEq(beacon.index(), 123);
+        assertEq(beacon.indexWithoutTimestamp(), 123);
     }
 
     function test_standaloneBeacon_DeployerBindsMutableChildrenAndStillUpdates() public {
@@ -76,7 +76,7 @@ contract BindingIntegrationTest is Test {
         baseFn.zDelta(WAD);
 
         beacon.update(proof, inputs);
-        assertGt(beacon.index(), 150);
+        assertGt(beacon.indexWithoutTimestamp(), 150);
     }
 
     function test_groupManager_DeployerBindsMutableChildrenAndStillUpdatesMembers() public {
@@ -110,12 +110,12 @@ contract BindingIntegrationTest is Test {
         groupFn.zSpaceIndices(initialZs, _groupPrediction());
 
         IMemberBeacon[] memory members = groupManager.memberBeacons();
-        uint256 before0 = members[0].index();
-        uint256 before1 = members[1].index();
+        uint256 before0 = members[0].indexWithoutTimestamp();
+        uint256 before1 = members[1].indexWithoutTimestamp();
 
         groupManager.update(proof, inputs);
 
-        assertTrue(members[0].index() != before0 || members[1].index() != before1);
+        assertTrue(members[0].indexWithoutTimestamp() != before0 || members[1].indexWithoutTimestamp() != before1);
     }
 
     function _singleMeasurement(uint256 value) internal pure returns (uint256[] memory measurement) {

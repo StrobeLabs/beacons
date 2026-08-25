@@ -45,14 +45,17 @@ contract CompositeBeaconTest is Test {
 
     function test_Index_StillComposesReferenceBeacons() public {
         CompositeBeacon beacon = _newBeacon(keeper);
-        (uint256 index, uint256 updatedAt) = beacon.indexWithTimestamp();
-        assertEq(beacon.index(), 350);
+        (uint256 index, uint256 updatedAt) = beacon.index();
+        assertEq(beacon.indexWithoutTimestamp(), 350);
         assertEq(index, 350);
         assertEq(updatedAt, block.timestamp);
     }
 
-    function test_IndexWithTimestamp_UsesLatestConstituentUpdate() public {
-        uint256 t0 = block.timestamp;
+    function test_Index_UsesOldestConstituentUpdate() public {
+        // Pin t0 before deploy: via-IR would otherwise fold `t0 = block.timestamp` into the
+        // timestamp opcode, so later asserts would read the post-warp clock.
+        uint256 t0 = 1_000_000;
+        vm.warp(t0);
         MockMutableBeacon a = new MockMutableBeacon(100);
         MockMutableBeacon b = new MockMutableBeacon(250);
         IBeacon[] memory refs = new IBeacon[](2);
@@ -60,18 +63,55 @@ contract CompositeBeaconTest is Test {
         refs[1] = b;
         CompositeBeacon beacon = new CompositeBeacon(refs, composer, keeper);
 
-        (uint256 index, uint256 updatedAt) = beacon.indexWithTimestamp();
+        (uint256 index, uint256 updatedAt) = beacon.index();
         assertEq(index, 350);
         assertEq(updatedAt, t0);
+        assertEq(beacon.indexWithoutTimestamp(), 350);
 
         uint256 t1 = t0 + 1 hours;
         vm.warp(t1);
-        a.setIndex(150);
+        a.setIndex(150); // b is still at t0
 
-        (index, updatedAt) = beacon.indexWithTimestamp();
+        (index, updatedAt) = beacon.index();
+        assertEq(index, 400); // live composition still uses the new 150
+        assertEq(updatedAt, t0); // oldest leg (b) ages the basket
+        assertEq(beacon.indexWithoutTimestamp(), 400);
+
+        uint256 t2 = t0 + 2 hours;
+        vm.warp(t2);
+        b.setIndex(250); // b catches up; a is now the older update (t1)
+
+        (index, updatedAt) = beacon.index();
         assertEq(index, 400);
         assertEq(updatedAt, t1);
-        assertEq(beacon.index(), 400);
+    }
+
+    function test_Index_ThreeLegs_StaleLegAgesTheBasket() public {
+        uint256 t0 = 1_000_000;
+        vm.warp(t0);
+        MockMutableBeacon a = new MockMutableBeacon(100);
+        MockMutableBeacon b = new MockMutableBeacon(100);
+        MockMutableBeacon c = new MockMutableBeacon(100);
+        IBeacon[] memory refs = new IBeacon[](3);
+        refs[0] = a;
+        refs[1] = b;
+        refs[2] = c;
+
+        uint256[] memory weights = new uint256[](3);
+        weights[0] = WAD;
+        weights[1] = WAD;
+        weights[2] = WAD;
+        WeightedSum threeWay = new WeightedSum(weights);
+        CompositeBeacon beacon = new CompositeBeacon(refs, threeWay, keeper);
+
+        uint256 t1 = t0 + 1 hours;
+        vm.warp(t1);
+        a.setIndex(200);
+        b.setIndex(200); // c stays at t0 / 100
+
+        (uint256 index, uint256 updatedAt) = beacon.index();
+        assertEq(index, 500); // 200 + 200 + 100
+        assertEq(updatedAt, t0); // stale c ages the ETF-style basket
     }
 
     function test_Update_RevertsWhenCallerIsNotKeeper() public {
@@ -171,12 +211,12 @@ contract MockBeacon is IBeacon {
         UPDATED_AT = block.timestamp;
     }
 
-    function index() external view override returns (uint256) {
-        return INDEX;
+    function index() external view override returns (uint256, uint256) {
+        return (INDEX, UPDATED_AT);
     }
 
-    function indexWithTimestamp() external view override returns (uint256, uint256) {
-        return (INDEX, UPDATED_AT);
+    function indexWithoutTimestamp() external view override returns (uint256) {
+        return INDEX;
     }
 
     function twAvg(uint32) external view override returns (uint256) {
@@ -201,12 +241,12 @@ contract MockMutableBeacon is IBeacon {
         _updatedAt = block.timestamp;
     }
 
-    function index() external view override returns (uint256) {
-        return _index;
+    function index() external view override returns (uint256, uint256) {
+        return (_index, _updatedAt);
     }
 
-    function indexWithTimestamp() external view override returns (uint256, uint256) {
-        return (_index, _updatedAt);
+    function indexWithoutTimestamp() external view override returns (uint256) {
+        return _index;
     }
 
     function twAvg(uint32) external view override returns (uint256) {

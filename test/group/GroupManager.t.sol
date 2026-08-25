@@ -11,7 +11,7 @@ import {Q96, WAD} from "../../src/libraries/Constants.sol";
 import {Test} from "forge-std/Test.sol";
 
 contract GroupManagerTest is Test {
-    function test_MemberBeacon_IndexWithTimestamp_TracksLastAcceptedUpdate() public {
+    function test_MemberBeacon_Index_TracksLastAcceptedUpdate() public {
         uint256 t0 = 1_000_000;
         vm.warp(t0);
 
@@ -27,7 +27,7 @@ contract GroupManagerTest is Test {
         IMemberBeacon[] memory beacons = manager.memberBeacons();
 
         for (uint256 i = 0; i < beacons.length; i++) {
-            (uint256 index, uint256 updatedAt) = beacons[i].indexWithTimestamp();
+            (uint256 index, uint256 updatedAt) = beacons[i].index();
             assertEq(index, initialIndices[i]);
             assertEq(updatedAt, t0);
         }
@@ -36,7 +36,7 @@ contract GroupManagerTest is Test {
         manager.update("", abi.encode(_predictionArray(3)));
 
         for (uint256 i = 0; i < beacons.length; i++) {
-            (, uint256 updatedAt) = beacons[i].indexWithTimestamp();
+            (, uint256 updatedAt) = beacons[i].index();
             assertEq(updatedAt, t0 + 1 days);
         }
     }
@@ -56,7 +56,7 @@ contract GroupManagerTest is Test {
         manager.update("", abi.encode(_predictionArray(3)));
 
         for (uint256 i = 0; i < beacons.length; i++) {
-            assertApproxEqAbs(beacons[i].index(), initialIndices[i], initialIndices[i] / 1e9 + 1);
+            assertApproxEqAbs(beacons[i].indexWithoutTimestamp(), initialIndices[i], initialIndices[i] / 1e9 + 1);
         }
     }
 
@@ -75,7 +75,7 @@ contract GroupManagerTest is Test {
         manager.update("", abi.encode(_predictionArray(3)));
 
         for (uint256 i = 0; i < beacons.length; i++) {
-            assertApproxEqAbs(beacons[i].index(), initialIndices[i], initialIndices[i] / 1e9 + 1);
+            assertApproxEqAbs(beacons[i].indexWithoutTimestamp(), initialIndices[i], initialIndices[i] / 1e9 + 1);
         }
     }
 }

@@ -76,13 +76,13 @@ contract StandaloneBeacon is IStandaloneBeacon {
     }
 
     /// @inheritdoc IBeacon
-    function index() external view returns (uint256) {
-        return _index;
+    function index() external view returns (uint256, uint256) {
+        return (_index, _updatedAt);
     }
 
     /// @inheritdoc IBeacon
-    function indexWithTimestamp() external view returns (uint256, uint256) {
-        return (_index, _updatedAt);
+    function indexWithoutTimestamp() external view returns (uint256) {
+        return _index;
     }
 
     /// @inheritdoc ITwAvg

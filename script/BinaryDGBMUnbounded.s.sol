@@ -60,7 +60,7 @@ contract BinaryDGBMUnbounded is Script, Test {
             bytes memory encodedInputs = abi.encode(measurement, i);
 
             beacon.update(signature, encodedInputs);
-            console.log("index: %18e", beacon.index().divWad(Q96));
+            console.log("index: %18e", beacon.indexWithoutTimestamp().divWad(Q96));
         }
     }
 }
