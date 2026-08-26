@@ -45,7 +45,70 @@ contract CompositeBeaconTest is Test {
 
     function test_Index_StillComposesReferenceBeacons() public {
         CompositeBeacon beacon = _newBeacon(keeper);
-        assertEq(beacon.index(), 350);
+        (uint256 index, uint256 updatedAt) = beacon.index();
+        assertEq(index, 350);
+        assertEq(updatedAt, block.timestamp);
+    }
+
+    function test_Index_UsesOldestConstituentUpdate() public {
+        // Pin t0 before deploy: via-IR would otherwise fold `t0 = block.timestamp` into the
+        // timestamp opcode, so later asserts would read the post-warp clock.
+        uint256 t0 = 1_000_000;
+        vm.warp(t0);
+        MockMutableBeacon a = new MockMutableBeacon(100);
+        MockMutableBeacon b = new MockMutableBeacon(250);
+        IBeacon[] memory refs = new IBeacon[](2);
+        refs[0] = a;
+        refs[1] = b;
+        CompositeBeacon beacon = new CompositeBeacon(refs, composer, keeper);
+
+        (uint256 index, uint256 updatedAt) = beacon.index();
+        assertEq(index, 350);
+        assertEq(updatedAt, t0);
+
+        uint256 t1 = t0 + 1 hours;
+        vm.warp(t1);
+        a.setIndex(150); // b is still at t0
+
+        (index, updatedAt) = beacon.index();
+        assertEq(index, 400); // live composition still uses the new 150
+        assertEq(updatedAt, t0); // oldest leg (b) ages the basket
+
+        uint256 t2 = t0 + 2 hours;
+        vm.warp(t2);
+        b.setIndex(250); // b catches up; a is now the older update (t1)
+
+        (index, updatedAt) = beacon.index();
+        assertEq(index, 400);
+        assertEq(updatedAt, t1);
+    }
+
+    function test_Index_ThreeLegs_StaleLegAgesTheBasket() public {
+        uint256 t0 = 1_000_000;
+        vm.warp(t0);
+        MockMutableBeacon a = new MockMutableBeacon(100);
+        MockMutableBeacon b = new MockMutableBeacon(100);
+        MockMutableBeacon c = new MockMutableBeacon(100);
+        IBeacon[] memory refs = new IBeacon[](3);
+        refs[0] = a;
+        refs[1] = b;
+        refs[2] = c;
+
+        uint256[] memory weights = new uint256[](3);
+        weights[0] = WAD;
+        weights[1] = WAD;
+        weights[2] = WAD;
+        WeightedSum threeWay = new WeightedSum(weights);
+        CompositeBeacon beacon = new CompositeBeacon(refs, threeWay, keeper);
+
+        uint256 t1 = t0 + 1 hours;
+        vm.warp(t1);
+        a.setIndex(200);
+        b.setIndex(200); // c stays at t0 / 100
+
+        (uint256 index, uint256 updatedAt) = beacon.index();
+        assertEq(index, 500); // 200 + 200 + 100
+        assertEq(updatedAt, t0); // stale c ages the ETF-style basket
     }
 
     function test_Update_RevertsWhenCallerIsNotKeeper() public {
@@ -138,13 +201,15 @@ contract CompositeBeaconTest is Test {
 /// @dev Minimal IBeacon returning a fixed index; the TwAvg surface is unused by CompositeBeacon.
 contract MockBeacon is IBeacon {
     uint256 private immutable INDEX;
+    uint256 private immutable UPDATED_AT;
 
     constructor(uint256 index_) {
         INDEX = index_;
+        UPDATED_AT = block.timestamp;
     }
 
-    function index() external view override returns (uint256) {
-        return INDEX;
+    function index() external view override returns (uint256, uint256) {
+        return (INDEX, UPDATED_AT);
     }
 
     function twAvg(uint32) external view override returns (uint256) {
@@ -157,17 +222,20 @@ contract MockBeacon is IBeacon {
 /// @dev IBeacon whose index is settable, so a test can spike a constituent between calls.
 contract MockMutableBeacon is IBeacon {
     uint256 private _index;
+    uint256 private _updatedAt;
 
     constructor(uint256 index_) {
         _index = index_;
+        _updatedAt = block.timestamp;
     }
 
     function setIndex(uint256 index_) external {
         _index = index_;
+        _updatedAt = block.timestamp;
     }
 
-    function index() external view override returns (uint256) {
-        return _index;
+    function index() external view override returns (uint256, uint256) {
+        return (_index, _updatedAt);
     }
 
     function twAvg(uint32) external view override returns (uint256) {

@@ -29,7 +29,7 @@ contract CompositeBeacon is ICompositeBeacon {
         KEEPER = keeper_;
 
         // perform an index read to ensure no circular dependencies, and seed the last sampled value
-        _lastIndex = index();
+        (_lastIndex,) = index();
 
         _twAvgState.initialize(uint32(block.timestamp));
     }
@@ -56,12 +56,18 @@ contract CompositeBeacon is ICompositeBeacon {
     ///      around a constituent update). This is a deliberate live, unsynchronized read: consumers
     ///      that require synchronized basket pricing should use keeper-sampled snapshots, a TWAP (via
     ///      `twAvg`), or round/timestamp-aware composition rather than this raw live read.
-    function index() public view returns (uint256) {
+    /// @dev `updatedAt` is the oldest constituent timestamp.
+    function index() public view returns (uint256 index_, uint256 updatedAt) {
         uint256[] memory indices = new uint256[](REFERENCE_BEACON_COUNT);
+        updatedAt = type(uint256).max;
+
         for (uint256 i = 0; i < REFERENCE_BEACON_COUNT; i++) {
-            indices[i] = _referenceBeacons[i].index();
+            uint256 t;
+            (indices[i], t) = _referenceBeacons[i].index();
+            if (t < updatedAt) updatedAt = t;
         }
-        return COMPOSER.compose(indices);
+
+        index_ = COMPOSER.compose(indices);
     }
 
     /// @inheritdoc ITwAvg
@@ -79,7 +85,7 @@ contract CompositeBeacon is ICompositeBeacon {
 
         // record the previously sampled index over the elapsed interval, then sample the current value
         _twAvgState.write(uint32(block.timestamp), _lastIndex);
-        _lastIndex = index();
+        (_lastIndex,) = index();
 
         emit IndexUpdated(_lastIndex);
     }

@@ -10,7 +10,8 @@ interface IBeacon is ITwAvg {
     /// @param index The new value of the index.
     event IndexUpdated(uint256 index);
 
-    /// @notice Returns the beacon's current index value.
+    /// @notice Returns the beacon's current index value along with the timestamp of its last accepted update.
     /// @return index The current index value.
-    function index() external view returns (uint256);
+    /// @return updatedAt Timestamp at which the index was last updated.
+    function index() external view returns (uint256 index, uint256 updatedAt);
 }

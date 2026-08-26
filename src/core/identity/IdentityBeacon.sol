@@ -18,19 +18,21 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
     IVerifier private immutable VERIFIER;
 
     uint256 private _index;
+    uint256 private _updatedAt;
     TwAvg.State private _twAvgState;
 
     constructor(IVerifier _verifier, uint256 _initialIndex) {
         VERIFIER = _verifier;
         _index = _initialIndex;
+        _updatedAt = block.timestamp;
         _twAvgState.initialize(uint32(block.timestamp));
         // the verifier is CallerBound; the deployer (its binder) must bind it to this beacon after
         // construction before update() can be called.
     }
 
     /// @inheritdoc IBeacon
-    function index() external view returns (uint256) {
-        return _index;
+    function index() external view returns (uint256 index_, uint256 updatedAt) {
+        return (_index, _updatedAt);
     }
 
     /// @inheritdoc IProofUpdatable
@@ -48,6 +50,7 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
         _twAvgState.write(uint32(block.timestamp), _index);
 
         _index = newIndex;
+        _updatedAt = block.timestamp;
 
         emit IndexUpdated(newIndex);
     }

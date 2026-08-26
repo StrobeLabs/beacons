@@ -42,9 +42,9 @@ contract BeaconRegistryTest is Test {
         registry.unregisterBeacon(IBeacon(address(beacon)));
     }
 
-    /// @dev A beacon registered while healthy can later start reverting `index()`. Revocation must still
-    ///      succeed -- otherwise a hostile/broken beacon stays registered forever. Pre-fix (unregister called
-    ///      `beacon.index()` directly) this reverted and left the beacon registered.
+    /// @dev A beacon registered while healthy can later start reverting `index()`.
+    ///      Revocation must still succeed -- otherwise a hostile/broken beacon stays registered forever.
+    ///      Pre-fix (unregister called the index read directly) this reverted and left the beacon registered.
     function test_Unregister_SucceedsWhenBeaconIndexReverts() public {
         vm.prank(owner);
         registry.registerBeacon(IBeacon(address(beacon)));
@@ -62,7 +62,7 @@ contract BeaconRegistryTest is Test {
     }
 }
 
-/// @dev IBeacon whose `index()` can be armed to revert, simulating a beacon that turns hostile/broken after
+/// @dev IBeacon whose index reads can be armed to revert, simulating a beacon that turns hostile/broken after
 ///      registration.
 contract ToggleBeacon is IBeacon {
     uint256 private _index;
@@ -76,9 +76,9 @@ contract ToggleBeacon is IBeacon {
         _reverts = true;
     }
 
-    function index() external view override returns (uint256) {
+    function index() external view override returns (uint256, uint256) {
         require(!_reverts, "index reverts");
-        return _index;
+        return (_index, block.timestamp);
     }
 
     function twAvg(uint32) external view override returns (uint256) {

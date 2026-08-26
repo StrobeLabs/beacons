@@ -61,7 +61,8 @@ contract BinaryDGBMBounded is Script, Test {
             bytes memory encodedInputs = abi.encode(measurement, i);
 
             beacon.update(signature, encodedInputs);
-            console.log("index: %18e", beacon.index().divWad(Q96));
+            (uint256 index,) = beacon.index();
+            console.log("index: %18e", index.divWad(Q96));
         }
     }
 }

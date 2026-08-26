@@ -20,18 +20,19 @@ contract BeaconRegistry is IBeaconRegistry, Ownable {
     /// @inheritdoc IBeaconRegistry
     function registerBeacon(IBeacon beacon) external onlyOwner {
         beacons[beacon] = true;
-        emit BeaconRegistered(beacon, beacon.index());
+        (uint256 index,) = beacon.index();
+        emit BeaconRegistered(beacon, index);
     }
 
     /// @inheritdoc IBeaconRegistry
     /// @dev The `index()` call is only for event metadata and must never block de-registration: a hostile or
-    ///      broken beacon whose `index()` reverts would otherwise roll back the whole call and keep itself
-    ///      registered forever. Read it defensively and fall back to 0 when it reverts.
+    ///      broken beacon whose read reverts would otherwise roll back the whole call and keep itself registered
+    ///      forever. Read it defensively and fall back to 0 when it reverts.
     function unregisterBeacon(IBeacon beacon) external onlyOwner {
         beacons[beacon] = false;
 
         uint256 lastIndex;
-        try beacon.index() returns (uint256 idx) {
+        try beacon.index() returns (uint256 idx, uint256) {
             lastIndex = idx;
         } catch {}
 
