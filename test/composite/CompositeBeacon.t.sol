@@ -46,7 +46,6 @@ contract CompositeBeaconTest is Test {
     function test_Index_StillComposesReferenceBeacons() public {
         CompositeBeacon beacon = _newBeacon(keeper);
         (uint256 index, uint256 updatedAt) = beacon.index();
-        assertEq(beacon.indexWithoutTimestamp(), 350);
         assertEq(index, 350);
         assertEq(updatedAt, block.timestamp);
     }
@@ -66,7 +65,6 @@ contract CompositeBeaconTest is Test {
         (uint256 index, uint256 updatedAt) = beacon.index();
         assertEq(index, 350);
         assertEq(updatedAt, t0);
-        assertEq(beacon.indexWithoutTimestamp(), 350);
 
         uint256 t1 = t0 + 1 hours;
         vm.warp(t1);
@@ -75,7 +73,6 @@ contract CompositeBeaconTest is Test {
         (index, updatedAt) = beacon.index();
         assertEq(index, 400); // live composition still uses the new 150
         assertEq(updatedAt, t0); // oldest leg (b) ages the basket
-        assertEq(beacon.indexWithoutTimestamp(), 400);
 
         uint256 t2 = t0 + 2 hours;
         vm.warp(t2);
@@ -215,10 +212,6 @@ contract MockBeacon is IBeacon {
         return (INDEX, UPDATED_AT);
     }
 
-    function indexWithoutTimestamp() external view override returns (uint256) {
-        return INDEX;
-    }
-
     function twAvg(uint32) external view override returns (uint256) {
         return INDEX;
     }
@@ -243,10 +236,6 @@ contract MockMutableBeacon is IBeacon {
 
     function index() external view override returns (uint256, uint256) {
         return (_index, _updatedAt);
-    }
-
-    function indexWithoutTimestamp() external view override returns (uint256) {
-        return _index;
     }
 
     function twAvg(uint32) external view override returns (uint256) {

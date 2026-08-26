@@ -29,7 +29,7 @@ contract CompositeBeacon is ICompositeBeacon {
         KEEPER = keeper_;
 
         // perform an index read to ensure no circular dependencies, and seed the last sampled value
-        _lastIndex = indexWithoutTimestamp();
+        (_lastIndex,) = index();
 
         _twAvgState.initialize(uint32(block.timestamp));
     }
@@ -70,12 +70,6 @@ contract CompositeBeacon is ICompositeBeacon {
         index_ = COMPOSER.compose(indices);
     }
 
-    /// @inheritdoc IBeacon
-    function indexWithoutTimestamp() public view returns (uint256) {
-        (uint256 index_,) = index();
-        return index_;
-    }
-
     /// @inheritdoc ITwAvg
     /// @dev Extrapolates from the keeper-sampled `_lastIndex`, not a live `index()` recompute. Using the live
     ///      composition here would let a constituent beacon updated just before this call backfill the whole
@@ -91,7 +85,7 @@ contract CompositeBeacon is ICompositeBeacon {
 
         // record the previously sampled index over the elapsed interval, then sample the current value
         _twAvgState.write(uint32(block.timestamp), _lastIndex);
-        _lastIndex = indexWithoutTimestamp();
+        (_lastIndex,) = index();
 
         emit IndexUpdated(_lastIndex);
     }

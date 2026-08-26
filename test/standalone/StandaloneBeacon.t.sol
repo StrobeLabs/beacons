@@ -20,7 +20,7 @@ contract StandaloneBeaconTest is Test {
 
         beacon.update("", abi.encode(_singleValueArray(0)));
 
-        assertApproxEqAbs(beacon.indexWithoutTimestamp(), initialIndex, initialIndex / 1e9 + 1);
+        assertApproxEqAbs(_index(beacon), initialIndex, initialIndex / 1e9 + 1);
     }
 
     function test_Index_TracksLastAcceptedUpdate() public {
@@ -54,13 +54,11 @@ contract StandaloneBeaconTest is Test {
 
         beacon.update("", abi.encode(_singleValueArray(0))); // z = 15e18
         beacon.update("", abi.encode(_singleValueArray(0))); // pre-fix: z = 30e18 -> toIndex reverts, feed bricked
-        assertEq(beacon.indexWithoutTimestamp(), transform.toIndex(EXP_OVERFLOW), "index saturates at the domain edge");
+        assertEq(_index(beacon), transform.toIndex(EXP_OVERFLOW), "index saturates at the domain edge");
 
         baseFn.setDelta(-5e18);
         beacon.update("", abi.encode(_singleValueArray(0))); // z = 15e18
-        assertLt(
-            beacon.indexWithoutTimestamp(), transform.toIndex(EXP_OVERFLOW), "first opposite report moves the index"
-        );
+        assertLt(_index(beacon), transform.toIndex(EXP_OVERFLOW), "first opposite report moves the index");
     }
 
     /// @dev Once the published price saturates near a bound, further same-direction reports must not build
@@ -75,12 +73,12 @@ contract StandaloneBeaconTest is Test {
         for (uint256 i = 0; i < 3; i++) {
             beacon.update("", abi.encode(_singleValueArray(0))); // pre-fix: z = 45e18; post-fix: clamped to 20e18
         }
-        uint256 saturated = beacon.indexWithoutTimestamp();
+        uint256 saturated = _index(beacon);
         assertEq(saturated, transform.toIndex(20e18), "published index saturates at the sigmoid edge");
 
         baseFn.setDelta(-15e18);
         beacon.update("", abi.encode(_singleValueArray(0))); // post-fix: z = 5e18 -> sigmoid(5) ~ 0.9933
-        assertLt(beacon.indexWithoutTimestamp(), 99.5e18, "one opposite report must pull the index off the boundary");
+        assertLt(_index(beacon), 99.5e18, "one opposite report must pull the index off the boundary");
     }
 
     /// @dev The constructor seed must be clamped too: Bounded.toZSpace of a valid near-edge index can
@@ -97,9 +95,7 @@ contract StandaloneBeaconTest is Test {
             new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, seed);
 
         beacon.update("", abi.encode(_singleValueArray(0))); // z = 20e18 - 5e18 = 15e18
-        assertLt(
-            beacon.indexWithoutTimestamp(), transform.toIndex(20e18), "first opposite report moves off the boundary"
-        );
+        assertLt(_index(beacon), transform.toIndex(20e18), "first opposite report moves off the boundary");
     }
 
     /// @dev Regression: a neutral update must never snap the published index past uint128 (perp accrual
@@ -114,7 +110,7 @@ contract StandaloneBeaconTest is Test {
     }
 
     /// @dev ...and for the largest reachable-safe range, a neutral update keeps the published index within
-    ///      uint128, so indexWithoutTimestamp().toUint128() (the perp-accrual narrowing) never reverts.
+    ///      uint128, so index().toUint128() (the perp-accrual narrowing) never reverts.
     function test_BoundedNeutralUpdate_StaysWithinUint128() public {
         Bounded transform = new Bounded(0, uint256(type(uint128).max), WAD);
         uint256 initialIndex = 2e38; // < uint128.max and a valid toZSpace input
@@ -124,8 +120,9 @@ contract StandaloneBeaconTest is Test {
 
         beacon.update("", abi.encode(_singleValueArray(0))); // neutral report, dz == 0
 
-        assertLe(beacon.indexWithoutTimestamp(), uint256(type(uint128).max), "reachable output fits uint128");
-        SafeCastLib.toUint128(beacon.indexWithoutTimestamp()); // mirrors perp accrual's narrowing; must not revert
+        uint256 index = _index(beacon);
+        assertLe(index, uint256(type(uint128).max), "reachable output fits uint128");
+        SafeCastLib.toUint128(index); // mirrors perp accrual's narrowing; must not revert
     }
 
     /// @dev The unbounded pairing (correctsDrift == true) must subtract the base function's per-update
@@ -140,9 +137,7 @@ contract StandaloneBeaconTest is Test {
         beacon.update("", abi.encode(_singleValueArray(0)));
 
         // z = dz - c = 5e18 - 2e18 = 3e18
-        assertEq(
-            beacon.indexWithoutTimestamp(), transform.toIndex(3e18), "unbounded index must reflect the corrected z"
-        );
+        assertEq(_index(beacon), transform.toIndex(3e18), "unbounded index must reflect the corrected z");
     }
 
     /// @dev The bounded pairing (correctsDrift == false) keeps the raw increment; its sigmoid curvature is
@@ -157,12 +152,16 @@ contract StandaloneBeaconTest is Test {
         beacon.update("", abi.encode(_singleValueArray(0)));
 
         // z = dz = 5e18 (correction not applied)
-        assertEq(beacon.indexWithoutTimestamp(), transform.toIndex(5e18), "bounded index must reflect the raw z");
+        assertEq(_index(beacon), transform.toIndex(5e18), "bounded index must reflect the raw z");
     }
 
     function test_TransformDriftFlags() public {
         assertTrue(new Unbounded(WAD).correctsDrift(), "Unbounded opts into the Ito correction");
         assertFalse(new Bounded(0, 100e18, WAD).correctsDrift(), "Bounded keeps the raw increment");
+    }
+
+    function _index(StandaloneBeacon beacon) internal view returns (uint256 index) {
+        (index,) = beacon.index();
     }
 
     function _singleValueArray(uint256 value) internal pure returns (uint256[] memory values) {

@@ -56,7 +56,8 @@ contract GroupManagerTest is Test {
         manager.update("", abi.encode(_predictionArray(3)));
 
         for (uint256 i = 0; i < beacons.length; i++) {
-            assertApproxEqAbs(beacons[i].indexWithoutTimestamp(), initialIndices[i], initialIndices[i] / 1e9 + 1);
+            (uint256 index,) = beacons[i].index();
+            assertApproxEqAbs(index, initialIndices[i], initialIndices[i] / 1e9 + 1);
         }
     }
 
@@ -75,7 +76,8 @@ contract GroupManagerTest is Test {
         manager.update("", abi.encode(_predictionArray(3)));
 
         for (uint256 i = 0; i < beacons.length; i++) {
-            assertApproxEqAbs(beacons[i].indexWithoutTimestamp(), initialIndices[i], initialIndices[i] / 1e9 + 1);
+            (uint256 index,) = beacons[i].index();
+            assertApproxEqAbs(index, initialIndices[i], initialIndices[i] / 1e9 + 1);
         }
     }
 }

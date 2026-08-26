@@ -80,11 +80,6 @@ contract StandaloneBeacon is IStandaloneBeacon {
         return (_index, _updatedAt);
     }
 
-    /// @inheritdoc IBeacon
-    function indexWithoutTimestamp() external view returns (uint256) {
-        return _index;
-    }
-
     /// @inheritdoc ITwAvg
     function twAvg(uint32 secondsAgo) external view returns (uint256) {
         return _twAvgState.timeWeightedAvg(secondsAgo, uint32(block.timestamp), _index);
