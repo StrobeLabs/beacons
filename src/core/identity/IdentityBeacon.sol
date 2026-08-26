@@ -31,7 +31,7 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
     }
 
     /// @inheritdoc IBeacon
-    function index() external view returns (uint256, uint256) {
+    function index() external view returns (uint256 index_, uint256 updatedAt) {
         return (_index, _updatedAt);
     }
 
