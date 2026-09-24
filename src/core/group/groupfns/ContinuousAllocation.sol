@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
-import {WAD} from "../../../libraries/Constants.sol";
 import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
+
+import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
+import {WAD} from "../../../libraries/Constants.sol";
 
 /// @title ContinuousAllocation
 /// @notice A group function that calculates z-space indices by updating each index based on its prediction.

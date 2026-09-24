@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+
 import {RelativeDominance} from "../../../src/core/group/groupfns/RelativeDominance.sol";
 import {ICallerBound} from "../../../src/interfaces/ICallerBound.sol";
 import {WAD} from "../../../src/libraries/Constants.sol";
-import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {Test} from "forge-std/Test.sol";
 
 /// @notice H-09: the dual-EMA observation must be the raw unconditional class score prediction[i+1],

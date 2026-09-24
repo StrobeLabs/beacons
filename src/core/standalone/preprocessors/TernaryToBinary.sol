@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+
 import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
 import {BasePreprocessor} from "./base/BasePreprocessor.sol";
-import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 
 /// @title TernaryToBinary
 /// @notice A preprocessor that converts three separate predictions into a single one scaled by WAD. Reverts as

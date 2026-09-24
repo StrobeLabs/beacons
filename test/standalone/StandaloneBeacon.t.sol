@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
+
 import {StandaloneBeacon} from "../../src/core/standalone/StandaloneBeacon.sol";
 import {Bounded} from "../../src/core/standalone/transforms/Bounded.sol";
 import {Unbounded} from "../../src/core/standalone/transforms/Unbounded.sol";
@@ -8,7 +10,6 @@ import {IBaseFn} from "../../src/interfaces/IBaseFn.sol";
 import {IPreprocessor} from "../../src/interfaces/IPreprocessor.sol";
 import {IVerifier} from "../../src/interfaces/IVerifier.sol";
 import {EXP_OVERFLOW, Q96, WAD} from "../../src/libraries/Constants.sol";
-import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 import {Test} from "forge-std/Test.sol";
 
 contract StandaloneBeaconTest is Test {

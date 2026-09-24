@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+
 import {StandaloneBeacon} from "../src/core/standalone/StandaloneBeacon.sol";
 import {DGBM} from "../src/core/standalone/basefns/DGBM.sol";
 import {Threshold} from "../src/core/standalone/preprocessors/Threshold.sol";
@@ -13,7 +15,6 @@ import {ITransform} from "../src/interfaces/ITransform.sol";
 import {IVerifier} from "../src/interfaces/IVerifier.sol";
 import {Q96, WAD} from "../src/libraries/Constants.sol";
 import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
-import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {Script} from "forge-std/Script.sol";
 import {Test} from "forge-std/Test.sol";
 import {console} from "forge-std/console.sol";
