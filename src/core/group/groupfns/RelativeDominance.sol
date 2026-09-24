@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
+
 import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
 import {WAD} from "../../../libraries/Constants.sol";
 import {CallerBound} from "../../base/CallerBound.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title RelativeDominance
 /// @notice A group function that calculates z-space indices using geometric mean dominance with dual EMAs.

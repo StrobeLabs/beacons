@@ -1,0 +1,15 @@
+{
+  "name": "@strobelabs/beacons",
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "files": [
+    "src/**/*.sol"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/StrobeLabs/beacons.git"
+  },
+  "dependencies": {
+    "solady": "0.1.26"
+  }
+}

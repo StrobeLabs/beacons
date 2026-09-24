@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+
 import {Dominance} from "../../../src/core/group/groupfns/Dominance.sol";
 import {ICallerBound} from "../../../src/interfaces/ICallerBound.sol";
 import {WAD} from "../../../src/libraries/Constants.sol";
 import {Test} from "forge-std/Test.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 /// @notice H-09: each relevant class score is already unconditional, so the observation must be the
 /// raw prediction[i+1] -- NOT discounted again by (1 - prediction[0]).

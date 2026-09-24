@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
+
 import {IGroupTransform} from "../../../interfaces/IGroupTransform.sol";
 import {EXP_OVERFLOW, EXP_UNDERFLOW, WAD} from "../../../libraries/Constants.sol";
 import {BaseGroupTransform} from "./base/BaseGroupTransform.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title Softmax
 /// @notice A group transform that applies a softmax function to convert a set of z-space indices beacon indices.

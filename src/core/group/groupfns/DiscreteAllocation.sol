@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
+
 import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
 import {INT_WAD, WAD} from "../../../libraries/Constants.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title DiscreteAllocation
 /// @notice A group function that calculates z-space indices by only incrementing the index of the winning class.

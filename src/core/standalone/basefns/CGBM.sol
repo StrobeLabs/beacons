@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
+
 import {IBaseFn} from "../../../interfaces/IBaseFn.sol";
 import {EXP_OVERFLOW, HALF_WAD, WAD} from "../../../libraries/Constants.sol";
 import {CallerBound} from "../../base/CallerBound.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 /// @title CGBM
 /// @notice A base function that transforms a continuous prediction into a log return.

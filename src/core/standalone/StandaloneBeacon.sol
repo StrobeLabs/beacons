@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+
 import {IBaseFn} from "../../interfaces/IBaseFn.sol";
 import {IBeacon} from "../../interfaces/IBeacon.sol";
 import {IPreprocessor} from "../../interfaces/IPreprocessor.sol";
@@ -10,7 +12,6 @@ import {ITransform} from "../../interfaces/ITransform.sol";
 import {ITwAvg} from "../../interfaces/ITwAvg.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
 import {TwAvg} from "../../libraries/TwAvg.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 /// @title StandaloneBeacon
 /// @notice A beacon whose index is incrementally updated using verifiable measurement data.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+
 import {GroupManager} from "../src/core/group/GroupManager.sol";
 import {Dominance} from "../src/core/group/groupfns/Dominance.sol";
 import {GMNormalize} from "../src/core/group/transforms/GMNormalize.sol";
@@ -15,7 +17,6 @@ import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
 import {Script} from "forge-std/Script.sol";
 import {Test} from "forge-std/Test.sol";
 import {console} from "forge-std/console.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 contract RelativeDominanceScript is Script, Test {
     using FixedPointMathLib for *;

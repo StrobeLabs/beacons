@@ -1,44 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-// Preprocessor factories
+import {CompositeBeaconFactory} from "../src/core/composite/CompositeBeaconFactory.sol";
+import {WeightedSumFactory} from "../src/core/composite/composers/factories/WeightedSumFactory.sol";
+import {GroupManagerFactory} from "../src/core/group/GroupManagerFactory.sol";
+import {ContinuousAllocationFactory} from "../src/core/group/groupfns/factories/ContinuousAllocationFactory.sol";
+import {DiscreteAllocationFactory} from "../src/core/group/groupfns/factories/DiscreteAllocationFactory.sol";
+import {DominanceFactory} from "../src/core/group/groupfns/factories/DominanceFactory.sol";
+import {RelativeDominanceFactory} from "../src/core/group/groupfns/factories/RelativeDominanceFactory.sol";
+import {GMNormalizeFactory} from "../src/core/group/transforms/factories/GMNormalizeFactory.sol";
+import {SoftmaxFactory} from "../src/core/group/transforms/factories/SoftmaxFactory.sol";
+import {IdentityBeaconFactory} from "../src/core/identity/IdentityBeaconFactory.sol";
+import {StandaloneBeaconFactory} from "../src/core/standalone/StandaloneBeaconFactory.sol";
+import {CGBMFactory} from "../src/core/standalone/basefns/factories/CGBMFactory.sol";
+import {DGBMFactory} from "../src/core/standalone/basefns/factories/DGBMFactory.sol";
 import {ArgmaxFactory} from "../src/core/standalone/preprocessors/factories/ArgmaxFactory.sol";
 import {
     IdentityPreprocessorFactory
 } from "../src/core/standalone/preprocessors/factories/IdentityPreprocessorFactory.sol";
 import {TernaryToBinaryFactory} from "../src/core/standalone/preprocessors/factories/TernaryToBinaryFactory.sol";
 import {ThresholdFactory} from "../src/core/standalone/preprocessors/factories/ThresholdFactory.sol";
-
-// BaseFn factories
-import {CGBMFactory} from "../src/core/standalone/basefns/factories/CGBMFactory.sol";
-import {DGBMFactory} from "../src/core/standalone/basefns/factories/DGBMFactory.sol";
-
-// Transform factories
 import {BoundedFactory} from "../src/core/standalone/transforms/factories/BoundedFactory.sol";
 import {UnboundedFactory} from "../src/core/standalone/transforms/factories/UnboundedFactory.sol";
-
-// Composer factories
-import {WeightedSumFactory} from "../src/core/composite/composers/factories/WeightedSumFactory.sol";
-
-// GroupFn factories
-import {ContinuousAllocationFactory} from "../src/core/group/groupfns/factories/ContinuousAllocationFactory.sol";
-import {DiscreteAllocationFactory} from "../src/core/group/groupfns/factories/DiscreteAllocationFactory.sol";
-import {DominanceFactory} from "../src/core/group/groupfns/factories/DominanceFactory.sol";
-import {RelativeDominanceFactory} from "../src/core/group/groupfns/factories/RelativeDominanceFactory.sol";
-
-// GroupTransform factories
-import {GMNormalizeFactory} from "../src/core/group/transforms/factories/GMNormalizeFactory.sol";
-import {SoftmaxFactory} from "../src/core/group/transforms/factories/SoftmaxFactory.sol";
-
-// Core beacon factories
-import {CompositeBeaconFactory} from "../src/core/composite/CompositeBeaconFactory.sol";
-import {GroupManagerFactory} from "../src/core/group/GroupManagerFactory.sol";
-import {IdentityBeaconFactory} from "../src/core/identity/IdentityBeaconFactory.sol";
-import {StandaloneBeaconFactory} from "../src/core/standalone/StandaloneBeaconFactory.sol";
-
-// Verifier factory
 import {ECDSAVerifierFactory} from "../src/verifiers/ECDSA/ECDSAVerifierFactory.sol";
-
 import {Script} from "forge-std/Script.sol";
 import {console} from "forge-std/console.sol";
 

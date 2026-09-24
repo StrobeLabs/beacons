@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
+
 import {Bounded} from "../../../src/core/standalone/transforms/Bounded.sol";
 import {EXP_OVERFLOW, EXP_UNDERFLOW, INT_WAD, WAD} from "../../../src/libraries/Constants.sol";
 import {Test} from "forge-std/Test.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 contract BoundedTest is Test {
     using FixedPointMathLib for *;
