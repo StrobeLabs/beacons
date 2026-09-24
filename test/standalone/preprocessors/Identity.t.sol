@@ -4,8 +4,8 @@ pragma solidity 0.8.30;
 import {Identity} from "../../../src/core/standalone/preprocessors/Identity.sol";
 import {IPreprocessor} from "../../../src/interfaces/IPreprocessor.sol";
 import {WAD} from "../../../src/libraries/Constants.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {Test} from "forge-std/Test.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 contract IdentityTest is Test {
     uint256 public constant MAX_MEASUREMENT = type(uint256).max / WAD;

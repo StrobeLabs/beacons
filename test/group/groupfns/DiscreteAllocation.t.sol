@@ -3,8 +3,8 @@ pragma solidity 0.8.30;
 
 import {DiscreteAllocation} from "../../../src/core/group/groupfns/DiscreteAllocation.sol";
 import {WAD} from "../../../src/libraries/Constants.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {Test} from "forge-std/Test.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 /// @notice H-12: the winner's update magnitude must inverse-weight by the class's own unconditional
 /// baseline probability only -- NOT also divide by the relevant mass (probSum).

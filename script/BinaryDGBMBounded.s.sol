@@ -13,10 +13,10 @@ import {ITransform} from "../src/interfaces/ITransform.sol";
 import {IVerifier} from "../src/interfaces/IVerifier.sol";
 import {Q96, WAD} from "../src/libraries/Constants.sol";
 import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {Script} from "forge-std/Script.sol";
 import {Test} from "forge-std/Test.sol";
 import {console} from "forge-std/console.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 contract BinaryDGBMBounded is Script, Test {
     using FixedPointMathLib for *;

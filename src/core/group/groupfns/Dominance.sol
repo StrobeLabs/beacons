@@ -4,8 +4,8 @@ pragma solidity 0.8.30;
 import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
 import {WAD} from "../../../libraries/Constants.sol";
 import {CallerBound} from "../../base/CallerBound.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title Dominance
 /// @notice A group function that calculates z-space indices using raw dominance factors.

@@ -4,8 +4,8 @@ pragma solidity 0.8.30;
 import {TernaryToBinary} from "../../../src/core/standalone/preprocessors/TernaryToBinary.sol";
 import {IPreprocessor} from "../../../src/interfaces/IPreprocessor.sol";
 import {WAD} from "../../../src/libraries/Constants.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 import {Test} from "forge-std/Test.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
 
 contract TernaryToBinaryTest is Test {
     using FixedPointMathLib for uint256;

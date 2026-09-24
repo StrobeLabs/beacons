@@ -8,8 +8,8 @@ import {IBaseFn} from "../../src/interfaces/IBaseFn.sol";
 import {IPreprocessor} from "../../src/interfaces/IPreprocessor.sol";
 import {IVerifier} from "../../src/interfaces/IVerifier.sol";
 import {EXP_OVERFLOW, Q96, WAD} from "../../src/libraries/Constants.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 import {Test} from "forge-std/Test.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 contract StandaloneBeaconTest is Test {
     function test_BoundedInitialization_DoesNotSnapToMidpointOnFirstUpdate() public {

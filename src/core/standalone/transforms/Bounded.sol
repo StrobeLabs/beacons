@@ -3,8 +3,8 @@ pragma solidity 0.8.30;
 
 import {ITransform} from "../../../interfaces/ITransform.sol";
 import {EXP_OVERFLOW, EXP_UNDERFLOW, INT_WAD, WAD} from "../../../libraries/Constants.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title Bounded
 /// @notice A transform that converts a z-space index into a bounded index value.

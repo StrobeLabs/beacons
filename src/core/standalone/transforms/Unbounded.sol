@@ -3,8 +3,8 @@ pragma solidity 0.8.30;
 
 import {ITransform} from "../../../interfaces/ITransform.sol";
 import {EXP_OVERFLOW, EXP_UNDERFLOW} from "../../../libraries/Constants.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title Unbounded
 /// @notice A transform that calculates an unbounded index value from a z-space index.

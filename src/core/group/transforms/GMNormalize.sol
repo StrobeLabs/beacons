@@ -4,8 +4,8 @@ pragma solidity 0.8.30;
 import {IGroupTransform} from "../../../interfaces/IGroupTransform.sol";
 import {EXP_OVERFLOW, INT_WAD, WAD} from "../../../libraries/Constants.sol";
 import {BaseGroupTransform} from "./base/BaseGroupTransform.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title GMNormalize
 /// @notice A group transform that converts a set of z-space indices into a set of index values where the geometric mean

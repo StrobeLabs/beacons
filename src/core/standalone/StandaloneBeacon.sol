@@ -10,7 +10,7 @@ import {ITransform} from "../../interfaces/ITransform.sol";
 import {ITwAvg} from "../../interfaces/ITwAvg.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";
 import {TwAvg} from "../../libraries/TwAvg.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 
 /// @title StandaloneBeacon
 /// @notice A beacon whose index is incrementally updated using verifiable measurement data.

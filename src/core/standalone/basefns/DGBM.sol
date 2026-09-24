@@ -4,8 +4,8 @@ pragma solidity 0.8.30;
 import {IBaseFn} from "../../../interfaces/IBaseFn.sol";
 import {WAD} from "../../../libraries/Constants.sol";
 import {CallerBound} from "../../base/CallerBound.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 
 /// @title DGBM
 /// @notice A base function that transforms a binary classification into a log return.

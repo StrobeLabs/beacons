@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
 import {BasePreprocessor} from "./base/BasePreprocessor.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
 
 /// @title TernaryToBinary
 /// @notice A preprocessor that converts three separate predictions into a single one scaled by WAD. Reverts as

@@ -3,9 +3,9 @@ pragma solidity 0.8.30;
 
 import {Unbounded} from "../../../src/core/standalone/transforms/Unbounded.sol";
 import {EXP_OVERFLOW, EXP_UNDERFLOW, WAD} from "../../../src/libraries/Constants.sol";
+import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {SafeCastLib} from "@solady/src/utils/SafeCastLib.sol";
 import {Test} from "forge-std/Test.sol";
-import {FixedPointMathLib} from "solady/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
 
 contract UnboundedTest is Test {
     using FixedPointMathLib for *;
