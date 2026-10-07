@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ECDSA} from "@solady/src/utils/ECDSA.sol";
-import {EIP712} from "@solady/src/utils/EIP712.sol";
+import {ECDSA} from "solady/src/utils/ECDSA.sol";
+import {EIP712} from "solady/src/utils/EIP712.sol";
 
 import {CallerBound} from "../../core/base/CallerBound.sol";
 import {IVerifier} from "../../interfaces/IVerifier.sol";

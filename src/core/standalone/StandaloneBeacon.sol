@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
 
 import {IBaseFn} from "../../interfaces/IBaseFn.sol";
 import {IBeacon} from "../../interfaces/IBeacon.sol";
