@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "@solady/src/utils/FixedPointMathLib.sol";
+import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
 
 import {GMNormalize} from "../../../src/core/group/transforms/GMNormalize.sol";
 import {Q96} from "../../../src/libraries/Constants.sol";
