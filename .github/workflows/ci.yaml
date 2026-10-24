@@ -12,17 +12,21 @@ on:
 
 jobs:
   fmt:
+    permissions:
+      contents: read
     runs-on:
       group: Anvil Runners
     steps:
       - uses: actions/checkout@v6
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
       - run: forge fmt --check
 
   test:
+    permissions:
+      contents: read
     runs-on:
       group: Anvil Runners
     steps:
       - uses: actions/checkout@v6
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
       - run: forge test -vvv
