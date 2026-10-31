@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {Threshold} from "../../../src/core/standalone/preprocessors/Threshold.sol";
-import {IPreprocessor} from "../../../src/interfaces/IPreprocessor.sol";
-import {WAD} from "../../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { Threshold } from "../../../src/core/standalone/preprocessors/Threshold.sol";
+import { IPreprocessor } from "../../../src/interfaces/IPreprocessor.sol";
+import { WAD } from "../../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract ThresholdTest is Test {
     uint256 public constant MAX_MEASUREMENT_SCALE = type(uint256).max / WAD;

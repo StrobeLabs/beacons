@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {DGBM} from "../DGBM.sol";
+import { DGBM } from "../DGBM.sol";
 
 /// @title DGBMFactory
 /// @notice A factory for creating DGBM base function instances.
@@ -13,7 +13,12 @@ contract DGBMFactory {
     /// @param initialPositiveRate The initial positive rate.
     /// @return baseFn The newly created DGBM instance, bindable by the caller.
     /// @dev The caller (msg.sender) becomes the component's binder and must bind it to its parent.
-    function createBaseFn(uint256 sigmaBase, uint256 scalingFactor, uint256 decay, uint256 initialPositiveRate)
+    function createBaseFn(
+        uint256 sigmaBase,
+        uint256 scalingFactor,
+        uint256 decay,
+        uint256 initialPositiveRate
+    )
         external
         returns (DGBM)
     {

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ICallerBound} from "../../src/interfaces/ICallerBound.sol";
-import {ECDSAVerifier} from "../../src/verifiers/ECDSA/ECDSAVerifier.sol";
-import {Test} from "forge-std/Test.sol";
+import { ICallerBound } from "../../src/interfaces/ICallerBound.sol";
+import { ECDSAVerifier } from "../../src/verifiers/ECDSA/ECDSAVerifier.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract ECDSAVerifierTest is Test {
     address public signer;
@@ -17,7 +17,12 @@ contract ECDSAVerifierTest is Test {
     }
 
     /// @dev Signs `measurement`/`nonce` with the given key and submits it to `target`.
-    function _verifyWith(ECDSAVerifier target, uint256 pk, uint256[] memory measurement, uint256 nonce)
+    function _verifyWith(
+        ECDSAVerifier target,
+        uint256 pk,
+        uint256[] memory measurement,
+        uint256 nonce
+    )
         internal
         returns (uint256[] memory)
     {
@@ -26,9 +31,13 @@ contract ECDSAVerifierTest is Test {
     }
 
     /// @dev Pre-builds (signature, encodedInputs) so verify() can be the immediate next call under
-    ///      vm.expectRevert (the digest() view call happens here, before expectRevert).
-    function _sign(uint256[] memory measurement, uint256 nonce)
+    /// vm.expectRevert (the digest() view call happens here, before expectRevert).
+    function _sign(
+        uint256[] memory measurement,
+        uint256 nonce
+    )
         internal
+        view
         returns (bytes memory signature, bytes memory encodedInputs)
     {
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, verifier.digest(measurement, nonce));
@@ -47,7 +56,9 @@ contract ECDSAVerifierTest is Test {
         string memory invalidSignerSeed,
         uint256[] calldata measurement,
         uint256 nonce
-    ) public {
+    )
+        public
+    {
         (, uint256 invalidSignerPk) = makeAddrAndKey(invalidSignerSeed);
         vm.assume(invalidSignerPk != signerPk);
 

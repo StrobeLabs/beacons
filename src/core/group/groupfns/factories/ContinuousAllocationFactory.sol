@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ContinuousAllocation} from "../ContinuousAllocation.sol";
+import { ContinuousAllocation } from "../ContinuousAllocation.sol";
 
 /// @title ContinuousAllocationFactory
 /// @notice A factory for creating ContinuousAllocation group function instances.
@@ -12,7 +12,12 @@ contract ContinuousAllocationFactory {
     /// @param scaleFactor The scale factor.
     /// @param decay The decay parameter.
     /// @return groupFn The newly created ContinuousAllocation instance.
-    function createGroupFn(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor, uint256 decay)
+    function createGroupFn(
+        uint256[] memory classProbs,
+        uint256 sigmaBase,
+        uint256 scaleFactor,
+        uint256 decay
+    )
         external
         returns (ContinuousAllocation)
     {

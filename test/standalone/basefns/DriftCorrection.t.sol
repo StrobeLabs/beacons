@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {CGBM} from "../../../src/core/standalone/basefns/CGBM.sol";
-import {DGBM} from "../../../src/core/standalone/basefns/DGBM.sol";
-import {HALF_WAD, WAD} from "../../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { CGBM } from "../../../src/core/standalone/basefns/CGBM.sol";
+import { DGBM } from "../../../src/core/standalone/basefns/DGBM.sol";
+import { HALF_WAD, WAD } from "../../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 /// @notice The per-update price-neutral (Itô) correction c_t exposed by DGBM/CGBM. c_t = ln E[e^dz | F_{t-1}]
-///         is F_{t-1}-measurable (depends only on the pre-observation snapshot, not the observed direction)
-///         and strictly positive on a signal (Jensen). CGBM returns 0 on a no-signal sample.
+/// is F_{t-1}-measurable (depends only on the pre-observation snapshot, not the observed direction)
+/// and strictly positive on a signal (Jensen). CGBM returns 0 on a no-signal sample.
 contract DriftCorrectionTest is Test {
     function _dgbm() internal returns (DGBM d) {
         d = new DGBM(0.1e18, WAD, WAD, HALF_WAD, address(this));

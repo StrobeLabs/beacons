@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {MAX_TRACKED_VAL, TwAvg} from "../../src/libraries/TwAvg.sol";
-import {Test} from "forge-std/Test.sol";
+import { MAX_TRACKED_VAL, TwAvg } from "../../src/libraries/TwAvg.sol";
+import { Test } from "forge-std/Test.sol";
 
 /// @notice H-01: time-weighted averages must reflect the value that was active during each interval,
 /// and a zero average over a real window must return zero (not the spot value).
@@ -59,8 +59,8 @@ contract TwAvgTest is Test {
     }
 
     /// @dev A value above MAX_TRACKED_VAL could be accepted while little time has passed and then
-    ///      permanently stick the write path once cumulative + val * dt overflows uint216. It is rejected
-    ///      before any state is written.
+    /// permanently stick the write path once cumulative + val * dt overflows uint216. It is rejected
+    /// before any state is written.
     function test_Write_RejectsValueAboveMaxTracked() public {
         h.initialize(0);
         vm.expectRevert(TwAvg.TrackedValTooLarge.selector);

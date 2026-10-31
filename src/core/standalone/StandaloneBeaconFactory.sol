@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IBaseFn} from "../../interfaces/IBaseFn.sol";
-import {IPreprocessor} from "../../interfaces/IPreprocessor.sol";
-import {ITransform} from "../../interfaces/ITransform.sol";
-import {IVerifier} from "../../interfaces/IVerifier.sol";
-import {StandaloneBeacon} from "./StandaloneBeacon.sol";
+import { IBaseFn } from "../../interfaces/IBaseFn.sol";
+import { IPreprocessor } from "../../interfaces/IPreprocessor.sol";
+import { ITransform } from "../../interfaces/ITransform.sol";
+import { IVerifier } from "../../interfaces/IVerifier.sol";
+
+import { StandaloneBeacon } from "./StandaloneBeacon.sol";
 
 /// @title StandaloneBeaconFactory
 /// @notice A factory for creating StandaloneBeacon instances with generic components.
@@ -23,7 +24,10 @@ contract StandaloneBeaconFactory {
         IBaseFn baseFn,
         ITransform transform,
         uint256 initialIndex
-    ) external returns (StandaloneBeacon) {
+    )
+        external
+        returns (StandaloneBeacon)
+    {
         return new StandaloneBeacon(verifier, preprocessor, baseFn, transform, initialIndex);
     }
 }

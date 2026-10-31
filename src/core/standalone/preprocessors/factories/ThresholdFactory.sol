@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {Threshold} from "../Threshold.sol";
+import { Threshold } from "../Threshold.sol";
 
 /// @title ThresholdFactory
 /// @notice A factory for creating Threshold preprocessor instances.

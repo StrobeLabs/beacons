@@ -46,3 +46,36 @@ deploy contract-name chain *args:
 
         "${cmd[@]}"
     fi
+
+GLOBS_SOLIDITY := "{script,src,test}/**/*.sol"
+
+# Run Solidity linting and all formatting checks
+@full-check:
+    just solhint-check
+    just fmt-check
+    just prettier-check
+
+# Apply Solidity lint fixes and format project files
+@full-write:
+    just fmt-write
+    just solhint-write
+    just fmt-write
+    just prettier-write
+
+@solhint-check:
+    bunx solhint --cache "{{ GLOBS_SOLIDITY }}"
+
+@solhint-write:
+    bun script/js/solhint-write.js --cache "{{ GLOBS_SOLIDITY }}"
+
+@fmt-check:
+    forge fmt --check src script test
+
+@fmt-write:
+    forge fmt src script test
+
+@prettier-check:
+    bunx prettier --check --cache --log-level warn .
+
+@prettier-write:
+    bunx prettier --write --cache --log-level warn .

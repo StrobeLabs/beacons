@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {DiscreteAllocation} from "../DiscreteAllocation.sol";
+import { DiscreteAllocation } from "../DiscreteAllocation.sol";
 
 /// @title DiscreteAllocationFactory
 /// @notice A factory for creating DiscreteAllocation group function instances.
@@ -12,7 +12,12 @@ contract DiscreteAllocationFactory {
     /// @param scaleFactor The scale factor.
     /// @param decay The decay parameter.
     /// @return groupFn The newly created DiscreteAllocation instance.
-    function createGroupFn(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor, uint256 decay)
+    function createGroupFn(
+        uint256[] memory classProbs,
+        uint256 sigmaBase,
+        uint256 scaleFactor,
+        uint256 decay
+    )
         external
         returns (DiscreteAllocation)
     {

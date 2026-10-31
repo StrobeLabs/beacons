@@ -1,24 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {GroupManager} from "../src/core/group/GroupManager.sol";
-import {Dominance} from "../src/core/group/groupfns/Dominance.sol";
-import {GMNormalize} from "../src/core/group/transforms/GMNormalize.sol";
-import {IdentityBeacon} from "../src/core/identity/IdentityBeacon.sol";
-import {StandaloneBeacon} from "../src/core/standalone/StandaloneBeacon.sol";
-import {CGBM} from "../src/core/standalone/basefns/CGBM.sol";
-import {Identity} from "../src/core/standalone/preprocessors/Identity.sol";
-import {Bounded} from "../src/core/standalone/transforms/Bounded.sol";
-import {IBaseFn} from "../src/interfaces/IBaseFn.sol";
-import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
-import {IGroupFn} from "../src/interfaces/IGroupFn.sol";
-import {IMemberBeacon} from "../src/interfaces/IMemberBeacon.sol";
-import {IVerifier} from "../src/interfaces/IVerifier.sol";
-import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
-import {Test} from "forge-std/Test.sol";
+import { GroupManager } from "../src/core/group/GroupManager.sol";
+import { Dominance } from "../src/core/group/groupfns/Dominance.sol";
+import { GMNormalize } from "../src/core/group/transforms/GMNormalize.sol";
+import { IdentityBeacon } from "../src/core/identity/IdentityBeacon.sol";
+import { StandaloneBeacon } from "../src/core/standalone/StandaloneBeacon.sol";
+import { CGBM } from "../src/core/standalone/basefns/CGBM.sol";
+import { Identity } from "../src/core/standalone/preprocessors/Identity.sol";
+import { Bounded } from "../src/core/standalone/transforms/Bounded.sol";
+import { ICallerBound } from "../src/interfaces/ICallerBound.sol";
+import { IMemberBeacon } from "../src/interfaces/IMemberBeacon.sol";
+import { ECDSAVerifier } from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract BindingIntegrationTest is Test {
-    uint256 internal constant WAD = 1e18;
+    uint256 internal constant _WAD = 1e18;
 
     address internal signer;
     uint256 internal signerPk;
@@ -53,9 +50,9 @@ contract BindingIntegrationTest is Test {
 
     function test_standaloneBeacon_DeployerBindsMutableChildrenAndStillUpdates() public {
         ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
-        Identity preprocessor = new Identity(WAD);
-        CGBM baseFn = new CGBM(0.1e18, WAD, WAD, WAD / 2, WAD, 1e14, address(this));
-        Bounded transform = new Bounded(100, 200, WAD);
+        Identity preprocessor = new Identity(_WAD);
+        CGBM baseFn = new CGBM(0.1e18, _WAD, _WAD, _WAD / 2, _WAD, 1e14, address(this));
+        Bounded transform = new Bounded(100, 200, _WAD);
         StandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, 150);
 
         // the deployer (this test, the binder of both CallerBound children) binds them to the beacon
@@ -66,7 +63,7 @@ contract BindingIntegrationTest is Test {
 
         bytes memory proof;
         bytes memory inputs;
-        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(WAD), 1);
+        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(_WAD), 1);
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
@@ -74,7 +71,7 @@ contract BindingIntegrationTest is Test {
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
-        baseFn.zDelta(WAD);
+        baseFn.zDelta(_WAD);
 
         beacon.update(proof, inputs);
         (uint256 index,) = beacon.index();
@@ -83,12 +80,12 @@ contract BindingIntegrationTest is Test {
 
     function test_groupManager_DeployerBindsMutableChildrenAndStillUpdatesMembers() public {
         ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
-        Dominance groupFn = new Dominance(3, 0.1e18, WAD / 2, _groupInitialEma(), address(this));
-        GMNormalize groupTransform = new GMNormalize(WAD);
+        Dominance groupFn = new Dominance(3, 0.1e18, _WAD / 2, _groupInitialEma(), address(this));
+        GMNormalize groupTransform = new GMNormalize(_WAD);
 
         uint256[] memory initialIndices = new uint256[](2);
-        initialIndices[0] = WAD;
-        initialIndices[1] = WAD;
+        initialIndices[0] = _WAD;
+        initialIndices[1] = _WAD;
 
         int256[] memory initialZs = new int256[](2);
         GroupManager groupManager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
@@ -136,11 +133,15 @@ contract BindingIntegrationTest is Test {
 
     function _groupInitialEma() internal pure returns (uint256[] memory ema) {
         ema = new uint256[](2);
-        ema[0] = WAD;
-        ema[1] = WAD;
+        ema[0] = _WAD;
+        ema[1] = _WAD;
     }
 
-    function _signedMeasurement(ECDSAVerifier verifier, uint256[] memory measurement, uint256 nonce)
+    function _signedMeasurement(
+        ECDSAVerifier verifier,
+        uint256[] memory measurement,
+        uint256 nonce
+    )
         internal
         view
         returns (bytes memory proof, bytes memory inputs)

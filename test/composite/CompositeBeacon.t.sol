@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {CompositeBeacon} from "../../src/core/composite/CompositeBeacon.sol";
-import {CompositeBeaconFactory} from "../../src/core/composite/CompositeBeaconFactory.sol";
-import {WeightedSum} from "../../src/core/composite/composers/WeightedSum.sol";
-import {WeightedSumCompositeFactory} from "../../src/core/factories/WeightedSumCompositeFactory.sol";
-import {IBeacon} from "../../src/interfaces/IBeacon.sol";
-import {IComposer} from "../../src/interfaces/IComposer.sol";
-import {ICompositeBeacon} from "../../src/interfaces/ICompositeBeacon.sol";
-import {WAD} from "../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { CompositeBeacon } from "../../src/core/composite/CompositeBeacon.sol";
+import { CompositeBeaconFactory } from "../../src/core/composite/CompositeBeaconFactory.sol";
+import { WeightedSum } from "../../src/core/composite/composers/WeightedSum.sol";
+import { WeightedSumCompositeFactory } from "../../src/core/factories/WeightedSumCompositeFactory.sol";
+import { IBeacon } from "../../src/interfaces/IBeacon.sol";
+import { IComposer } from "../../src/interfaces/IComposer.sol";
+import { ICompositeBeacon } from "../../src/interfaces/ICompositeBeacon.sol";
+import { WAD } from "../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract CompositeBeaconTest is Test {
     address internal keeper = makeAddr("keeper");
@@ -170,8 +170,8 @@ contract CompositeBeaconTest is Test {
     }
 
     /// @dev twAvg must extrapolate from the keeper-sampled value, not a live composition. A constituent
-    ///      updated right before a twAvg() call must NOT retroactively backfill the interval since the last
-    ///      keeper update. Pre-fix (twAvg used live index()) the spiked constituent contaminated the average.
+    /// updated right before a twAvg() call must NOT retroactively backfill the interval since the last
+    /// keeper update. Pre-fix (twAvg used live index()) the spiked constituent contaminated the average.
     function test_TwAvg_ExtrapolatesFromKeeperSampleNotLiveSpike() public {
         MockMutableBeacon a = new MockMutableBeacon(100);
         MockMutableBeacon b = new MockMutableBeacon(250);
@@ -200,23 +200,23 @@ contract CompositeBeaconTest is Test {
 
 /// @dev Minimal IBeacon returning a fixed index; the TwAvg surface is unused by CompositeBeacon.
 contract MockBeacon is IBeacon {
-    uint256 private immutable INDEX;
-    uint256 private immutable UPDATED_AT;
+    uint256 private immutable _INDEX;
+    uint256 private immutable _UPDATED_AT;
 
     constructor(uint256 index_) {
-        INDEX = index_;
-        UPDATED_AT = block.timestamp;
+        _INDEX = index_;
+        _UPDATED_AT = block.timestamp;
     }
 
     function index() external view override returns (uint256, uint256) {
-        return (INDEX, UPDATED_AT);
+        return (_INDEX, _UPDATED_AT);
     }
 
     function twAvg(uint32) external view override returns (uint256) {
-        return INDEX;
+        return _INDEX;
     }
 
-    function increaseCardinalityCap(uint16) external override {}
+    function increaseCardinalityCap(uint16) external pure override { }
 }
 
 /// @dev IBeacon whose index is settable, so a test can spike a constituent between calls.
@@ -242,5 +242,5 @@ contract MockMutableBeacon is IBeacon {
         return _index;
     }
 
-    function increaseCardinalityCap(uint16) external override {}
+    function increaseCardinalityCap(uint16) external pure override { }
 }

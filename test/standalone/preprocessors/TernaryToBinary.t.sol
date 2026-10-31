@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 
-import {TernaryToBinary} from "../../../src/core/standalone/preprocessors/TernaryToBinary.sol";
-import {IPreprocessor} from "../../../src/interfaces/IPreprocessor.sol";
-import {WAD} from "../../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { TernaryToBinary } from "../../../src/core/standalone/preprocessors/TernaryToBinary.sol";
+import { IPreprocessor } from "../../../src/interfaces/IPreprocessor.sol";
+import { WAD } from "../../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract TernaryToBinaryTest is Test {
     using FixedPointMathLib for uint256;
@@ -15,7 +15,13 @@ contract TernaryToBinaryTest is Test {
     uint256 public constant MAX_MEASUREMENT = type(uint256).max / WAD;
     uint256 public constant MAX_DYNAMIC_ARRAY_LENGTH = 1000;
 
-    function testFuzz_calcPrediction(uint256 measurementScale, uint256 threshold, uint256 m0, uint256 m1, uint256 m2)
+    function testFuzz_calcPrediction(
+        uint256 measurementScale,
+        uint256 threshold,
+        uint256 m0,
+        uint256 m1,
+        uint256 m2
+    )
         public
     {
         measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
@@ -81,7 +87,9 @@ contract TernaryToBinaryTest is Test {
         uint256 m1,
         uint256 m2,
         uint256 invalidMeasurement
-    ) public {
+    )
+        public
+    {
         measurementScale = bound(measurementScale, 1, MAX_MEASUREMENT_SCALE);
         threshold = bound(threshold, 0, measurementScale);
         TernaryToBinary preprocessor = new TernaryToBinary(measurementScale, threshold);
@@ -117,7 +125,7 @@ contract TernaryToBinaryTest is Test {
     }
 
     /// @dev A tie (relevant mass == irrelevant mass, threshold 0) is irrelevant under the whitepaper margin.
-    ///      The pre-fix condition (irr > rel + threshold) wrongly accepted it.
+    /// The pre-fix condition (irr > rel + threshold) wrongly accepted it.
     function test_calcPrediction_TieIsIrrelevant() public {
         TernaryToBinary preprocessor = new TernaryToBinary(WAD, 0);
         uint256[] memory m = new uint256[](3);

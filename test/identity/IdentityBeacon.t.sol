@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IdentityBeacon} from "../../src/core/identity/IdentityBeacon.sol";
-import {IVerifier} from "../../src/interfaces/IVerifier.sol";
-import {Test} from "forge-std/Test.sol";
+import { IdentityBeacon } from "../../src/core/identity/IdentityBeacon.sol";
+import { IVerifier } from "../../src/interfaces/IVerifier.sol";
+import { Test } from "forge-std/Test.sol";
 
 /// @notice H-01 end-to-end: a beacon update must attribute the elapsed interval to the value that was
 /// active during it (the previous index), not to the newly written value.

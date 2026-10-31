@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 // 2^96
-uint256 constant Q96 = 79228162514264337593543950336;
+uint256 constant Q96 = 79_228_162_514_264_337_593_543_950_336;
 
 uint256 constant WAD = 1e18;
 int256 constant INT_WAD = 1e18;

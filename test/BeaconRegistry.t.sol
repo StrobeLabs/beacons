@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {Ownable} from "solady/src/auth/Ownable.sol";
+import { Ownable } from "solady/src/auth/Ownable.sol";
 
-import {BeaconRegistry} from "../src/BeaconRegistry.sol";
-import {IBeacon} from "../src/interfaces/IBeacon.sol";
-import {IBeaconRegistry} from "../src/interfaces/IBeaconRegistry.sol";
-import {Test} from "forge-std/Test.sol";
+import { BeaconRegistry } from "../src/BeaconRegistry.sol";
+import { IBeacon } from "../src/interfaces/IBeacon.sol";
+import { IBeaconRegistry } from "../src/interfaces/IBeaconRegistry.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract BeaconRegistryTest is Test {
     address internal owner = makeAddr("owner");
@@ -44,8 +44,8 @@ contract BeaconRegistryTest is Test {
     }
 
     /// @dev A beacon registered while healthy can later start reverting `index()`.
-    ///      Revocation must still succeed -- otherwise a hostile/broken beacon stays registered forever.
-    ///      Pre-fix (unregister called the index read directly) this reverted and left the beacon registered.
+    /// Revocation must still succeed -- otherwise a hostile/broken beacon stays registered forever.
+    /// Pre-fix (unregister called the index read directly) this reverted and left the beacon registered.
     function test_Unregister_SucceedsWhenBeaconIndexReverts() public {
         vm.prank(owner);
         registry.registerBeacon(IBeacon(address(beacon)));
@@ -64,7 +64,7 @@ contract BeaconRegistryTest is Test {
 }
 
 /// @dev IBeacon whose index reads can be armed to revert, simulating a beacon that turns hostile/broken after
-///      registration.
+/// registration.
 contract ToggleBeacon is IBeacon {
     uint256 private _index;
     bool private _reverts;
@@ -87,5 +87,5 @@ contract ToggleBeacon is IBeacon {
         return _index;
     }
 
-    function increaseCardinalityCap(uint16) external override {}
+    function increaseCardinalityCap(uint16) external pure override { }
 }

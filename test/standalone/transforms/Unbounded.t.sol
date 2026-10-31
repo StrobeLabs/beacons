@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/src/utils/SafeCastLib.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
+import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 
-import {Unbounded} from "../../../src/core/standalone/transforms/Unbounded.sol";
-import {EXP_OVERFLOW, EXP_UNDERFLOW, WAD} from "../../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { Unbounded } from "../../../src/core/standalone/transforms/Unbounded.sol";
+import { EXP_OVERFLOW, EXP_UNDERFLOW, WAD } from "../../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract UnboundedTest is Test {
     using FixedPointMathLib for *;
@@ -82,7 +82,7 @@ contract UnboundedTest is Test {
     }
 
     /// @dev An initial index whose minimum reachable output rounds to zero is rejected: the transform
-    ///      would publish 0 while toZSpace(0) reverts, breaking invertibility.
+    /// would publish 0 while toZSpace(0) reverts, breaking invertibility.
     function test_Constructor_RevertsWhenMinOutputRoundsToZero() public {
         new Unbounded(MIN_INITIAL_INDEX); // boundary accepted
         vm.expectRevert(Unbounded.InvalidInitialIndex.selector);
@@ -90,7 +90,7 @@ contract UnboundedTest is Test {
     }
 
     /// @dev An initial index whose maximum reachable output exceeds uint128 is rejected: consumers that
-    ///      narrow the index (perp accrual casts to uint128) would revert on every action.
+    /// narrow the index (perp accrual casts to uint128) would revert on every action.
     function test_Constructor_RevertsWhenMaxOutputExceedsUint128() public {
         Unbounded transform = new Unbounded(MAX_INITIAL_INDEX); // boundary accepted
         assertLe(transform.toIndex(EXP_OVERFLOW), type(uint128).max, "max reachable output fits uint128");

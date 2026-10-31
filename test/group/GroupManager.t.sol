@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {GroupManager} from "../../src/core/group/GroupManager.sol";
-import {GMNormalize} from "../../src/core/group/transforms/GMNormalize.sol";
-import {Softmax} from "../../src/core/group/transforms/Softmax.sol";
-import {IGroupFn} from "../../src/interfaces/IGroupFn.sol";
-import {IMemberBeacon} from "../../src/interfaces/IMemberBeacon.sol";
-import {IVerifier} from "../../src/interfaces/IVerifier.sol";
-import {Q96, WAD} from "../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { GroupManager } from "../../src/core/group/GroupManager.sol";
+import { GMNormalize } from "../../src/core/group/transforms/GMNormalize.sol";
+import { Softmax } from "../../src/core/group/transforms/Softmax.sol";
+import { IGroupFn } from "../../src/interfaces/IGroupFn.sol";
+import { IMemberBeacon } from "../../src/interfaces/IMemberBeacon.sol";
+import { IVerifier } from "../../src/interfaces/IVerifier.sol";
+import { Q96, WAD } from "../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract GroupManagerTest is Test {
     function test_MemberBeacon_Index_TracksLastAcceptedUpdate() public {

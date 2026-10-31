@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {Bounded} from "../Bounded.sol";
+import { Bounded } from "../Bounded.sol";
 
 /// @title BoundedFactory
 /// @notice A factory for creating Bounded transform instances.

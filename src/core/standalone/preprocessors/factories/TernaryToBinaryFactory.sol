@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {TernaryToBinary} from "../TernaryToBinary.sol";
+import { TernaryToBinary } from "../TernaryToBinary.sol";
 
 /// @title TernaryToBinaryFactory
 /// @notice A factory for creating TernaryToBinary preprocessor instances.

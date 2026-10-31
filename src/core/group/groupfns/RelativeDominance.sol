@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/src/utils/SafeCastLib.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
+import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 
-import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
-import {WAD} from "../../../libraries/Constants.sol";
-import {CallerBound} from "../../base/CallerBound.sol";
+import { IGroupFn } from "../../../interfaces/IGroupFn.sol";
+
+import { WAD } from "../../../libraries/Constants.sol";
+
+import { CallerBound } from "../../base/CallerBound.sol";
 
 /// @title RelativeDominance
 /// @notice A group function that calculates z-space indices using geometric mean dominance with dual EMAs.
 /// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. The irrelevant
-///      class is treated as the 0th index.
+/// class is treated as the 0th index.
 contract RelativeDominance is CallerBound, IGroupFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -47,8 +49,19 @@ contract RelativeDominance is CallerBound, IGroupFn {
     /// @notice Slow EMA state for each relevant class. Scaled by WAD.
     uint256[] public mSlow;
 
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Initializes RelativeDominance configuration.
     /// @dev alpha, decayFast, decaySlow, initialMFast, initialMSlow are scaled by WAD. `binder` is the only
-    ///      address allowed to call bind().
+    /// @param numClasses The total number of classes, including the irrelevant class at index zero.
+    /// @param alpha The nonzero prior mass added to each class, scaled by 1e18.
+    /// @param decayFast The fraction retained by the fast accumulator per report, scaled by 1e18.
+    /// @param decaySlow The fraction retained by the slow accumulator per report, scaled by 1e18.
+    /// @param initialMFast The initial fast accumulators for relevant classes, scaled by 1e18.
+    /// @param initialMSlow The initial slow accumulators for relevant classes, scaled by 1e18.
+    /// @param binder The address permitted to bind this component to its parent.
     constructor(
         uint256 numClasses,
         uint256 alpha,
@@ -57,12 +70,14 @@ contract RelativeDominance is CallerBound, IGroupFn {
         uint256[] memory initialMFast,
         uint256[] memory initialMSlow,
         address binder
-    ) CallerBound(binder) {
-        if (numClasses < 2) revert InvalidNumClasses();
-        if (alpha == 0) revert InvalidAlpha();
-        if (decayFast > WAD) revert InvalidDecayFast();
-        if (decaySlow >= WAD) revert InvalidDecaySlow();
-        if (decayFast >= decaySlow) revert InvalidDecayOrder();
+    )
+        CallerBound(binder)
+    {
+        require(numClasses >= 2, InvalidNumClasses());
+        require(alpha != 0, InvalidAlpha());
+        require(decayFast <= WAD, InvalidDecayFast());
+        require(decaySlow < WAD, InvalidDecaySlow());
+        require(decayFast < decaySlow, InvalidDecayOrder());
 
         NUM_CLASSES = numClasses;
         NUM_RELEVANT_CLASSES = numClasses - 1;
@@ -73,18 +88,26 @@ contract RelativeDominance is CallerBound, IGroupFn {
         mFast = initialMFast;
         mSlow = initialMSlow;
 
-        if (mFast.length != NUM_RELEVANT_CLASSES) revert InvalidInitialMFastLength();
-        if (mSlow.length != NUM_RELEVANT_CLASSES) revert InvalidInitialMSlowLength();
+        require(mFast.length == NUM_RELEVANT_CLASSES, InvalidInitialMFastLength());
+        require(mSlow.length == NUM_RELEVANT_CLASSES, InvalidInitialMSlowLength());
     }
 
+    /*//////////////////////////////////////////////////////////////////////////
+                               COMPONENT INTERFACE
+    //////////////////////////////////////////////////////////////////////////*/
+
     /// @inheritdoc IGroupFn
-    function zSpaceIndices(int256[] memory oldZSpaceIndices, uint256[] memory prediction)
+    function zSpaceIndices(
+        int256[] memory oldZSpaceIndices,
+        uint256[] memory prediction
+    )
         external
+        override
         returns (int256[] memory)
     {
         _checkAuthorizedCaller();
 
-        if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
+        require(prediction.length == NUM_CLASSES, InvalidPredictionLength());
 
         uint256 slowSum;
 

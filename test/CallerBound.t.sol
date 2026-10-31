@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {CallerBound} from "../src/core/base/CallerBound.sol";
-import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
-import {Test} from "forge-std/Test.sol";
+import { CallerBound } from "../src/core/base/CallerBound.sol";
+import { ICallerBound } from "../src/interfaces/ICallerBound.sol";
+import { Test } from "forge-std/Test.sol";
 
 /// @notice M04: bind() is restricted to the immutable binder by msg.sender. Unlike a tx.origin gate,
 /// this rejects an intermediary contract even when the binder originated the transaction, so a phished
@@ -89,7 +89,7 @@ contract CallerBoundTest is Test {
 
 /// @dev Minimal concrete CallerBound to exercise the base directly, decoupled from any component.
 contract MockCallerBound is CallerBound {
-    constructor(address binder_) CallerBound(binder_) {}
+    constructor(address binder_) CallerBound(binder_) { }
 
     function protectedCall() external view {
         _checkAuthorizedCaller();

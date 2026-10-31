@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ECDSAVerifier} from "../../verifiers/ECDSA/ECDSAVerifier.sol";
-import {StandaloneBeacon} from "../standalone/StandaloneBeacon.sol";
-import {CGBM} from "../standalone/basefns/CGBM.sol";
-import {Identity} from "../standalone/preprocessors/Identity.sol";
-import {Bounded} from "../standalone/transforms/Bounded.sol";
+import { ECDSAVerifier } from "../../verifiers/ECDSA/ECDSAVerifier.sol";
+import { StandaloneBeacon } from "../standalone/StandaloneBeacon.sol";
+import { CGBM } from "../standalone/basefns/CGBM.sol";
+import { Identity } from "../standalone/preprocessors/Identity.sol";
+import { Bounded } from "../standalone/transforms/Bounded.sol";
 
 /// @title LBCGBMFactory
 /// @notice A factory for creating StandaloneBeacon instances pre-configured with
@@ -38,7 +38,10 @@ contract LBCGBMFactory {
         uint256 maxIndex,
         uint256 steepness,
         uint256 initialIndex
-    ) external returns (StandaloneBeacon) {
+    )
+        external
+        returns (StandaloneBeacon)
+    {
         // this factory is the binder for the CallerBound components, so it binds them to the beacon atomically
         ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
         Identity preprocessor = new Identity(measurementScale);

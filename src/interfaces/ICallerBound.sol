@@ -20,7 +20,7 @@ interface ICallerBound {
     error InvalidBinder();
 
     /// @notice Binds the component to exactly one caller. Only callable by the immutable binder, which
-    ///         prevents a third party from front-running the binding of a not-yet-composed component.
+    /// prevents a third party from front-running the binding of a not-yet-composed component.
     /// @param caller The only address allowed to invoke mutating entrypoints.
     function bind(address caller) external;
 

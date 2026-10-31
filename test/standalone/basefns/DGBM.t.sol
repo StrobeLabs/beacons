@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {DGBM} from "../../../src/core/standalone/basefns/DGBM.sol";
-import {WAD} from "../../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { DGBM } from "../../../src/core/standalone/basefns/DGBM.sol";
+import { WAD } from "../../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 /// @notice L-02: DGBM must reject derived-value configurations that silently produce zero-movement
 /// updates (zero decay clears prior counts; dust sigmaBase * scalingFactor rounds SCALED_SIGMA_BASE

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IGroupFn} from "./IGroupFn.sol";
-import {IGroupTransform} from "./IGroupTransform.sol";
-import {IMemberBeacon} from "./IMemberBeacon.sol";
-import {IProofUpdatable} from "./IProofUpdatable.sol";
+import { IGroupFn } from "./IGroupFn.sol";
+import { IGroupTransform } from "./IGroupTransform.sol";
+import { IMemberBeacon } from "./IMemberBeacon.sol";
+import { IProofUpdatable } from "./IProofUpdatable.sol";
 
 /// @title IGroupManager
 /// @notice Interface for group managers that coordinate updates of member beacons.

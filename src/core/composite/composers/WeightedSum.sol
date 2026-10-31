@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IComposer} from "../../../interfaces/IComposer.sol";
-import {WAD} from "../../../libraries/Constants.sol";
+import { IComposer } from "../../../interfaces/IComposer.sol";
+
+import { WAD } from "../../../libraries/Constants.sol";
 
 /// @title WeightedSum
 /// @notice A composer that computes the weighted sum of a set of reference beacon indices.
@@ -16,15 +17,25 @@ contract WeightedSum is IComposer {
     /// @notice The weights of the reference beacons. Scaled by WAD.
     uint256[] public weights;
 
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Initializes WeightedSum configuration.
     /// @dev All weights are scaled by WAD.
-    constructor(uint256[] memory _weights) {
-        weights = _weights;
-        WEIGHT_COUNT = _weights.length;
+    /// @param weights_ The constituent weights, scaled by 1e18; they need not sum to 1e18.
+    constructor(uint256[] memory weights_) {
+        weights = weights_;
+        WEIGHT_COUNT = weights_.length;
     }
 
+    /*//////////////////////////////////////////////////////////////////////////
+                               COMPONENT INTERFACE
+    //////////////////////////////////////////////////////////////////////////*/
+
     /// @inheritdoc IComposer
-    function compose(uint256[] memory indices) external view returns (uint256 index) {
-        if (indices.length != WEIGHT_COUNT) revert InvalidIndexLength();
+    function compose(uint256[] memory indices) external view override returns (uint256 index) {
+        require(indices.length == WEIGHT_COUNT, InvalidIndexLength());
 
         // accumulate the unscaled numerator and divide once, bounding rounding error to <= 1 wei.
         // dividing per term (mulWad) would truncate each iteration, accumulating up to WEIGHT_COUNT - 1 wei.

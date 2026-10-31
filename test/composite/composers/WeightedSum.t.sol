@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {WeightedSum} from "../../../src/core/composite/composers/WeightedSum.sol";
-import {WAD} from "../../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { WeightedSum } from "../../../src/core/composite/composers/WeightedSum.sol";
+import { WAD } from "../../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 /// @notice L-10: compose() must accumulate the unscaled numerator and divide once, bounding rounding
 /// error to <= 1 wei (the old per-term mulWad truncated each iteration, accumulating up to N-1 wei).

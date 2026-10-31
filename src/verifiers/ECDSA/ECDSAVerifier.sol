@@ -1,55 +1,62 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ECDSA} from "solady/src/utils/ECDSA.sol";
-import {EIP712} from "solady/src/utils/EIP712.sol";
+import { ECDSA } from "solady/src/utils/ECDSA.sol";
+import { EIP712 } from "solady/src/utils/EIP712.sol";
 
-import {CallerBound} from "../../core/base/CallerBound.sol";
-import {IVerifier} from "../../interfaces/IVerifier.sol";
+import { IECDSAVerifier } from "../../interfaces/IECDSAVerifier.sol";
+
+import { CallerBound } from "../../core/base/CallerBound.sol";
 
 /// @title ECDSAVerifier
-/// @notice A verifier that checks if a measurement was signed by a designated signer.
-/// @dev FRESHNESS MODEL: sequencing is nonce-based, not time-based. The signed payload
-///      (`Measurement(uint256[] measurement, uint256 nonce)`) carries no timestamp, expiry, or
-///      max-age, so signed reports do NOT expire on-chain: any not-yet-consumed next nonce stays
-///      valid and can be submitted at any later time. Freshness is therefore an operational
-///      guarantee, enforced by the signer/relayer's submission policy and by downstream consumers
-///      (e.g. beacon staleness checks), not by this verifier.
-contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
+/// @notice See the documentation in {IECDSAVerifier}.
+contract ECDSAVerifier is CallerBound, EIP712, IECDSAVerifier {
     /// @notice Thrown when the recovered signer does not match the designated signer.
     error InvalidSigner();
 
     /// @notice Thrown when the signed nonce is not exactly the last accepted nonce + 1.
     error InvalidNonce();
 
-    /// @notice The EIP-712 typehash for data that is signed by the signer.
+    /// @inheritdoc IECDSAVerifier
     /// @dev Canonical EIP-712 encodeType (no spaces) so standard `eth_signTypedData` tooling matches.
-    bytes32 public constant MEASUREMENT_TYPEHASH = keccak256("Measurement(uint256[] measurement,uint256 nonce)");
+    bytes32 public constant override MEASUREMENT_TYPEHASH =
+        keccak256("Measurement(uint256[] measurement,uint256 nonce)");
 
-    /// @notice The address authorized to sign measurements.
-    address public immutable SIGNER;
+    /// @inheritdoc IECDSAVerifier
+    address public immutable override SIGNER;
 
-    /// @notice The last accepted nonce. Nonces must be exactly sequential (lastNonce + 1), giving
-    ///         single-use, strict ordering, and gap-free path integrity for the path-dependent beacons
-    ///         this verifier feeds. Nonces are 1-based. Requiring +1 (rather than any strictly greater
-    ///         nonce) also avoids a far-future nonce permanently bricking updates.
-    uint256 public lastNonce;
+    /// @inheritdoc IECDSAVerifier
+    /// @dev Nonces must be exactly sequential (lastNonce + 1), giving
+    /// single-use, strict ordering, and gap-free path integrity for the path-dependent beacons
+    /// this verifier feeds. Nonces are 1-based. Requiring +1 (rather than any strictly greater
+    /// nonce) also avoids a far-future nonce permanently bricking updates.
+    uint256 public override lastNonce;
 
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Initializes ECDSAVerifier configuration.
     /// @dev `binder` is the only address allowed to call bind().
-    constructor(address _signer, address binder) CallerBound(binder) {
-        SIGNER = _signer;
+    /// @param signer The immutable address authorized to sign measurements.
+    /// @param binder The address permitted to bind this component to its parent.
+    constructor(address signer, address binder) CallerBound(binder) {
+        SIGNER = signer;
     }
 
-    /// @inheritdoc EIP712
-    function _domainNameAndVersion() internal pure override returns (string memory name, string memory version) {
-        name = "ECDSAVerifierAdapter";
-        version = "1";
-    }
+    /*//////////////////////////////////////////////////////////////////////////
+                                   VERIFICATION
+    //////////////////////////////////////////////////////////////////////////*/
 
-    /// @inheritdoc IVerifier
-    /// @dev The proof is the ECDSA signature. Replay/ordering is enforced by requiring an exactly
-    ///      sequential nonce (lastNonce + 1); only signer-authorized messages advance `lastNonce`.
-    function verify(bytes calldata proof, bytes calldata inputs) external returns (uint256[] memory measurement) {
+    /// @inheritdoc IECDSAVerifier
+    function verify(
+        bytes calldata proof,
+        bytes calldata inputs
+    )
+        external
+        override
+        returns (uint256[] memory measurement)
+    {
         _checkAuthorizedCaller();
 
         uint256 nonce;
@@ -57,30 +64,36 @@ contract ECDSAVerifier is CallerBound, EIP712, IVerifier {
 
         // this will revert if the signature is invalid
         address recoveredSigner = ECDSA.recoverCalldata(_digest(measurement, nonce), proof);
-        if (recoveredSigner != SIGNER) revert InvalidSigner();
+        require(recoveredSigner == SIGNER, InvalidSigner());
 
         // require the next sequential nonce: gives single-use + strict ordering with no gaps, and a
         // far-future nonce cannot be jumped to (which would otherwise brick all future updates)
-        if (nonce != lastNonce + 1) revert InvalidNonce();
+        require(nonce == lastNonce + 1, InvalidNonce());
         lastNonce = nonce;
     }
 
-    /// @notice Returns the EIP-712 domain separator.
-    /// @return The EIP-712 domain separator.
-    function domainSeparator() external view returns (bytes32) {
+    /// @inheritdoc IECDSAVerifier
+    function domainSeparator() external view override returns (bytes32) {
         return _domainSeparator();
     }
 
-    /// @notice Returns the EIP-712 digest for a given measurement.
-    /// @param measurement The measurement to generate the digest for.
-    /// @param nonce The nonce signed alongside the measurement.
-    /// @return The EIP-712 digest.
-    function digest(uint256[] calldata measurement, uint256 nonce) external view returns (bytes32) {
+    /// @inheritdoc IECDSAVerifier
+    function digest(uint256[] calldata measurement, uint256 nonce) external view override returns (bytes32) {
         return _digest(measurement, nonce);
     }
 
+    /*//////////////////////////////////////////////////////////////////////////
+                                     INTERNAL
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc EIP712
+    function _domainNameAndVersion() internal pure override returns (string memory name, string memory version) {
+        name = "ECDSAVerifierAdapter";
+        version = "1";
+    }
+
     /// @dev Computes the EIP-712 digest, hashing the `uint256[] measurement` field per EIP-712 array
-    ///      rules (keccak256 of the tightly packed elements) so standard signing tooling matches.
+    /// rules (keccak256 of the tightly packed elements) so standard signing tooling matches.
     function _digest(uint256[] memory measurement, uint256 nonce) private view returns (bytes32) {
         bytes32 structHash =
             keccak256(abi.encode(MEASUREMENT_TYPEHASH, keccak256(abi.encodePacked(measurement)), nonce));

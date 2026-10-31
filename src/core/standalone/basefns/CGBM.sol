@@ -1,28 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/src/utils/SafeCastLib.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
+import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 
-import {IBaseFn} from "../../../interfaces/IBaseFn.sol";
-import {EXP_OVERFLOW, HALF_WAD, WAD} from "../../../libraries/Constants.sol";
-import {CallerBound} from "../../base/CallerBound.sol";
+import { IBaseFn } from "../../../interfaces/IBaseFn.sol";
+
+import { EXP_OVERFLOW, HALF_WAD, WAD } from "../../../libraries/Constants.sol";
+
+import { CallerBound } from "../../base/CallerBound.sol";
 
 /// @title CGBM
 /// @notice A base function that transforms a continuous prediction into a log return.
 /// @dev REPORTING-CADENCE SENSITIVITY: state evolves per report (each sample decays the EMAs and adds a
-///      full sample to effectiveN), so several lower-confidence reports are not economically equivalent
-///      to one aggregated report carrying the same information. Canonical reporting intervals and
-///      aggregation rules must be enforced by the signing/relaying pipeline; a relayer with discretion
-///      over report granularity or cadence can influence the path of the index.
+/// full sample to effectiveN), so several lower-confidence reports are not economically equivalent
+/// to one aggregated report carrying the same information. Canonical reporting intervals and
+/// aggregation rules must be enforced by the signing/relaying pipeline; a relayer with discretion
+/// over report granularity or cadence can influence the path of the index.
 /// @dev ACCEPTED ROUNDING LIMITS: pHat and oneMinusPHat are two independent floor divisions, so their
-///      sum can be WAD - 1 (a one-wei probability deficit); deriving one side as WAD - pHat would assign
-///      every remainder to a single branch and risk a larger systematic bias than the deficit itself.
-///      Separately, a sufficiently long one-sided run can decay the opposite directional mass until pHat
-///      rounds to exactly 0 or 1, after which further same-direction reports produce no latent movement
-///      until an opposite report arrives -- the terminal rounding point of CGBM's intentionally
-///      diminishing same-direction response (reaching it takes thousands of consecutive max-confidence
-///      reports under production-style parameters).
+/// sum can be WAD - 1 (a one-wei probability deficit); deriving one side as WAD - pHat would assign
+/// every remainder to a single branch and risk a larger systematic bias than the deficit itself.
+/// Separately, a sufficiently long one-sided run can decay the opposite directional mass until pHat
+/// rounds to exactly 0 or 1, after which further same-direction reports produce no latent movement
+/// until an opposite report arrives -- the terminal rounding point of CGBM's intentionally
+/// diminishing same-direction response (reaching it takes thousands of consecutive max-confidence
+/// reports under production-style parameters).
 contract CGBM is CallerBound, IBaseFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -34,12 +36,12 @@ contract CGBM is CallerBound, IBaseFn {
     /// @notice Thrown when decay == 0 || decay > 1.
     error InvalidDecay();
     /// @notice Thrown when alpha == 0. A zero exponent makes every non-neutral prediction a magnitude-one
-    ///         signal (binary-sign behavior); DGBM is the explicit binary-mode base function.
+    /// signal (binary-sign behavior); DGBM is the explicit binary-mode base function.
     error InvalidAlpha();
     /// @notice Thrown when initialSigmaRatio == 0 or its squared variance prior (fSqDown) rounds to zero.
     error InvalidInitialSigmaRatio();
     /// @notice Thrown when minVariance is zero, so large that the floored sigma rounds to zero (a frozen
-    ///         beacon), or so small that the floored sigma exceeds the safe per-report latent delta.
+    /// beacon), or so small that the floored sigma exceeds the safe per-report latent delta.
     error InvalidMinVariance();
     /// @notice Thrown when the derived SCALED_SIGMA_BASE rounds to zero (dust sigmaBase * scalingFactor).
     error InvalidScaledSigmaBase();
@@ -51,7 +53,7 @@ contract CGBM is CallerBound, IBaseFn {
     /// @notice EMA decay factor. Scaled by WAD (cumulative when set to 1).
     uint256 public immutable DECAY;
     /// @notice Lower bound on the variance factor; floors sigma so a one-sided or all-neutral run of
-    ///         predictions cannot drive the variance to zero and revert. Scaled by WAD.
+    /// predictions cannot drive the variance to zero and revert. Scaled by WAD.
     uint256 public immutable MIN_VARIANCE;
 
     /// @notice Decay-adjusted sum of positive magnitudes. Scaled by WAD.
@@ -65,10 +67,22 @@ contract CGBM is CallerBound, IBaseFn {
     /// @notice Decay-adjusted sample size for variance calculation. Scaled by WAD.
     uint256 public effectiveN;
     /// @notice Per-update price-neutral (Itô) correction c_t from the last zDelta, for the unbounded
-    ///         pairing. The beacon subtracts it so E[exp(dz - c_t) | F] = 1. Scaled by WAD (signed).
-    int256 public driftCorrection;
+    /// pairing. The beacon subtracts it so E[exp(dz - c_t) | F] = 1. Scaled by WAD (signed).
+    int256 public override driftCorrection;
 
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Initializes CGBM configuration.
     /// @dev All scalar parameters are scaled by WAD. `binder` is the only address allowed to call bind().
+    /// @param sigmaBase The base per-report volatility parameter, scaled by 1e18.
+    /// @param scalingFactor The multiplier applied to base volatility, scaled by 1e18.
+    /// @param alpha The confidence-magnitude exponent, scaled by 1e18.
+    /// @param decay The fraction of prior state retained per accepted report, scaled by 1e18.
+    /// @param initialSigmaRatio The initial negative-to-positive magnitude ratio, scaled by 1e18.
+    /// @param minVariance The nonzero variance floor used to bound adaptive volatility, scaled by 1e18.
+    /// @param binder The address permitted to bind this component to its parent.
     constructor(
         uint256 sigmaBase,
         uint256 scalingFactor,
@@ -77,18 +91,20 @@ contract CGBM is CallerBound, IBaseFn {
         uint256 initialSigmaRatio,
         uint256 minVariance,
         address binder
-    ) CallerBound(binder) {
-        if (sigmaBase == 0) revert InvalidSigmaBase();
-        if (scalingFactor == 0) revert InvalidScalingFactor();
-        if (alpha == 0) revert InvalidAlpha();
+    )
+        CallerBound(binder)
+    {
+        require(sigmaBase != 0, InvalidSigmaBase());
+        require(scalingFactor != 0, InvalidScalingFactor());
+        require(alpha != 0, InvalidAlpha());
         // decay == 0 clears prior state on every update
-        if (decay == 0 || decay > WAD) revert InvalidDecay();
-        if (initialSigmaRatio == 0) revert InvalidInitialSigmaRatio();
-        if (minVariance == 0) revert InvalidMinVariance();
+        require(decay != 0 && decay <= WAD, InvalidDecay());
+        require(initialSigmaRatio != 0, InvalidInitialSigmaRatio());
+        require(minVariance != 0, InvalidMinVariance());
 
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scalingFactor);
         // reject derived dust: a zero scaled base sigma can never produce a nonzero return
-        if (SCALED_SIGMA_BASE == 0) revert InvalidScaledSigmaBase();
+        require(SCALED_SIGMA_BASE != 0, InvalidScaledSigmaBase());
 
         // Sigma at the variance floor is the LARGEST sigma any report can use (varianceFactor is floored at
         // minVariance). Reject configs where that ceiling is degenerate: a floored sigma of zero freezes
@@ -96,7 +112,7 @@ contract CGBM is CallerBound, IBaseFn {
         // delta traverse the entire supported exponentiation range. Deeper transform/price-domain validation
         // belongs in deployment tooling.
         uint256 sigmaAtFloor = SCALED_SIGMA_BASE.divWad(minVariance.sqrtWad());
-        if (sigmaAtFloor == 0 || sigmaAtFloor > uint256(EXP_OVERFLOW)) revert InvalidMinVariance();
+        require(sigmaAtFloor != 0 && sigmaAtFloor <= uint256(EXP_OVERFLOW), InvalidMinVariance());
 
         ALPHA = alpha.toInt256();
         DECAY = decay;
@@ -107,29 +123,33 @@ contract CGBM is CallerBound, IBaseFn {
         fSqUp = WAD;
         fSqDown = initialSigmaRatio.mulWad(initialSigmaRatio);
         // reject a dust initialSigmaRatio whose squared variance prior rounds to zero
-        if (fSqDown == 0) revert InvalidInitialSigmaRatio();
+        require(fSqDown != 0, InvalidInitialSigmaRatio());
         effectiveN = WAD;
     }
 
+    /*//////////////////////////////////////////////////////////////////////////
+                               COMPONENT INTERFACE
+    //////////////////////////////////////////////////////////////////////////*/
+
     /// @inheritdoc IBaseFn
     /// @dev Prices each observation from a shared pre-observation snapshot: pHat and sigma are derived before
-    ///      the current sample is folded in, so the positive and negative counterfactual branches use the same
-    ///      values, the probability-weighted latent update is neutral (E[dz | state] == 0), AND the variance
-    ///      factor ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN is the online estimate of the
-    ///      symmetric formula's conditional second moment, so sigma = SCALED_SIGMA_BASE / sqrt(varianceFactor)
-    ///      normalizes E[(dz)^2 | state] to sigmaBase^2. Both hold exactly in the accurate-estimator limit; the
-    ///      residual is the estimator's own O(1 / effectiveN) tracking error, which vanishes as memory grows.
-    ///      The sample is incorporated into the accumulators only after pricing, for the next report.
-    ///      Zero LATENT drift is not zero PRICE drift under a nonlinear transform. Unbounded
-    ///      (initialIndex * e^z) is meant to be a price-martingale but is not -- exp is convex, so
-    ///      E[exp(dz)] > 1 (Jensen) and the price drifts upward; prefer Bounded or keep per-update moves
-    ///      small. Bounded (sigmoid) is intentionally not a price-martingale: its curvature mean-reverts
-    ///      toward the midpoint (the desired behavior), the only caveat being a thin near-midpoint band
-    ///      where the guarantee is unproven and curvature ~ 0, hence negligible.
-    function zDelta(uint256 prediction) external returns (int256) {
+    /// the current sample is folded in, so the positive and negative counterfactual branches use the same
+    /// values, the probability-weighted latent update is neutral (E[dz | state] == 0), AND the variance
+    /// factor ((1 - pHat)^2 * fSqUp + pHat^2 * fSqDown) / effectiveN is the online estimate of the
+    /// symmetric formula's conditional second moment, so sigma = SCALED_SIGMA_BASE / sqrt(varianceFactor)
+    /// normalizes E[(dz)^2 | state] to sigmaBase^2. Both hold exactly in the accurate-estimator limit; the
+    /// residual is the estimator's own O(1 / effectiveN) tracking error, which vanishes as memory grows.
+    /// The sample is incorporated into the accumulators only after pricing, for the next report.
+    /// Zero LATENT drift is not zero PRICE drift under a nonlinear transform. Unbounded
+    /// (initialIndex * e^z) is meant to be a price-martingale but is not -- exp is convex, so
+    /// E[exp(dz)] > 1 (Jensen) and the price drifts upward; prefer Bounded or keep per-update moves
+    /// small. Bounded (sigmoid) is intentionally not a price-martingale: its curvature mean-reverts
+    /// toward the midpoint (the desired behavior), the only caveat being a thin near-midpoint band
+    /// where the guarantee is unproven and curvature ~ 0, hence negligible.
+    function zDelta(uint256 prediction) external override returns (int256) {
         _checkAuthorizedCaller();
 
-        if (prediction > WAD) revert InvalidPrediction();
+        require(prediction <= WAD, InvalidPrediction());
         // when prediction equals 0.5, treated as negative
         bool pos = prediction > HALF_WAD;
 

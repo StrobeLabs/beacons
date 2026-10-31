@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
+// Script output is intentional.
+// solhint-disable no-console
 
-import {GroupManager} from "../src/core/group/GroupManager.sol";
-import {DiscreteAllocation} from "../src/core/group/groupfns/DiscreteAllocation.sol";
-import {Softmax} from "../src/core/group/transforms/Softmax.sol";
-import {ICallerBound} from "../src/interfaces/ICallerBound.sol";
-import {IGroupFn} from "../src/interfaces/IGroupFn.sol";
-import {IGroupManager} from "../src/interfaces/IGroupManager.sol";
-import {IGroupTransform} from "../src/interfaces/IGroupTransform.sol";
-import {IMemberBeacon} from "../src/interfaces/IMemberBeacon.sol";
-import {IVerifier} from "../src/interfaces/IVerifier.sol";
-import {Q96, WAD} from "../src/libraries/Constants.sol";
-import {ECDSAVerifier} from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
-import {Script} from "forge-std/Script.sol";
-import {Test} from "forge-std/Test.sol";
-import {console} from "forge-std/console.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
+
+import { GroupManager } from "../src/core/group/GroupManager.sol";
+import { DiscreteAllocation } from "../src/core/group/groupfns/DiscreteAllocation.sol";
+import { Softmax } from "../src/core/group/transforms/Softmax.sol";
+import { ICallerBound } from "../src/interfaces/ICallerBound.sol";
+import { IGroupFn } from "../src/interfaces/IGroupFn.sol";
+import { IGroupManager } from "../src/interfaces/IGroupManager.sol";
+import { IGroupTransform } from "../src/interfaces/IGroupTransform.sol";
+import { IMemberBeacon } from "../src/interfaces/IMemberBeacon.sol";
+import { IVerifier } from "../src/interfaces/IVerifier.sol";
+import { Q96, WAD } from "../src/libraries/Constants.sol";
+import { ECDSAVerifier } from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
+import { Script } from "forge-std/Script.sol";
+import { Test } from "forge-std/Test.sol";
+import { console } from "forge-std/console.sol";
 
 contract DiscreteAllocationScript is Script, Test {
     using FixedPointMathLib for *;

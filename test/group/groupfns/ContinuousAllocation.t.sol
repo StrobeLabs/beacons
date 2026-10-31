@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ContinuousAllocation} from "../../../src/core/group/groupfns/ContinuousAllocation.sol";
-import {WAD} from "../../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { ContinuousAllocation } from "../../../src/core/group/groupfns/ContinuousAllocation.sol";
+import { WAD } from "../../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 /// @notice H-08: the directional delta must be scaled by total relevant mass, so a mostly-irrelevant
 /// prediction is dampened instead of moving the index as hard as a fully-relevant one with the same
 /// conditional split. A fully-irrelevant prediction (predSum == 0) applies decay only, never reverts.
 contract ContinuousAllocationTest is Test {
-    uint256 internal constant SIGMA_BASE = 0.01e18;
-    uint256 internal constant SCALE_FACTOR = 1e18;
+    uint256 internal constant _SIGMA_BASE = 0.01e18;
+    uint256 internal constant _SCALE_FACTOR = 1e18;
 
     /// @dev baseline [irrelevant=0.8, A=0.1, B=0.1] => conditional baseline [0.5, 0.5]
     function _classProbs() internal pure returns (uint256[] memory p) {
@@ -29,7 +29,7 @@ contract ContinuousAllocationTest is Test {
     }
 
     function _newNoDecay() internal returns (ContinuousAllocation) {
-        return new ContinuousAllocation(_classProbs(), SIGMA_BASE, SCALE_FACTOR, WAD);
+        return new ContinuousAllocation(_classProbs(), _SIGMA_BASE, _SCALE_FACTOR, WAD);
     }
 
     /// @dev Same conditional 70/30 split, but second prediction is ~99% irrelevant: it must move the
@@ -69,7 +69,7 @@ contract ContinuousAllocationTest is Test {
         assertEq(unchanged[1], -2e18);
 
         // with DECAY < WAD only the decay is applied (no directional delta)
-        ContinuousAllocation halfDecay = new ContinuousAllocation(_classProbs(), SIGMA_BASE, SCALE_FACTOR, 0.5e18);
+        ContinuousAllocation halfDecay = new ContinuousAllocation(_classProbs(), _SIGMA_BASE, _SCALE_FACTOR, 0.5e18);
         int256[] memory decayed = halfDecay.zSpaceIndices(_z(8e18, -4e18), _pred(WAD, 0, 0));
         assertEq(decayed[0], 4e18);
         assertEq(decayed[1], -2e18);

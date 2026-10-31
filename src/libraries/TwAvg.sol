@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {SafeCastLib} from "solady/src/utils/SafeCastLib.sol";
+import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 
 // This library was adapted from Uniswap's implementation.
 
@@ -23,7 +23,7 @@ library TwAvg {
 
     /// @notice Thrown when a value exceeds the domain the cumulative accumulator can track overflow-free.
     /// @dev Rejected before any state is written, so no poisoned observation is stored and a corrected
-    ///      update can follow.
+    /// update can follow.
     error TrackedValTooLarge();
 
     /// @notice State that must be stored by contracts using this library.
@@ -51,16 +51,16 @@ library TwAvg {
 
     /// @notice Initializes the observations array by writing the first slot.
     /// @dev This should only be called once for the lifecycle of State.
-    ///      BOOTSTRAP CAVEAT: the tracked value's history begins at initialization, so until the first
-    ///      verified update is written, TWAP queries are dominated by the unauthenticated initial value
-    ///      the tracking contract was constructed with. That initial value is trusted deployment
-    ///      configuration (for perp markets it also seeds the pool's starting price); consumers should
-    ///      treat bootstrap-period TWAPs as reflecting creator-supplied state until sufficient verified
-    ///      history has accumulated.
+    /// BOOTSTRAP CAVEAT: the tracked value's history begins at initialization, so until the first
+    /// verified update is written, TWAP queries are dominated by the unauthenticated initial value
+    /// the tracking contract was constructed with. That initial value is trusted deployment
+    /// configuration (for perp markets it also seeds the pool's starting price); consumers should
+    /// treat bootstrap-period TWAPs as reflecting creator-supplied state until sufficient verified
+    /// history has accumulated.
     /// @param state The caller's time weighted average helper data and observation history.
     /// @param blockTimestamp The time of initialization, via block.timestamp truncated to uint32.
     function initialize(State storage state, uint32 blockTimestamp) internal {
-        state.observations[0] = Observation({timestamp: blockTimestamp, cumulativeVal: 0, initialized: true});
+        state.observations[0] = Observation({ timestamp: blockTimestamp, cumulativeVal: 0, initialized: true });
         state.cardinality = state.cardinalityCap = 1;
     }
 
@@ -84,7 +84,11 @@ library TwAvg {
     /// @param blockTimestamp Timestamp of the new observation. This must be at or after recentObservation.timestamp.
     /// @param currentVal The value at the time of the new observation.
     /// @return newObservation The new observation to be stored.
-    function calcObservation(Observation memory recentObservation, uint32 blockTimestamp, uint256 currentVal)
+    function _calcObservation(
+        Observation memory recentObservation,
+        uint32 blockTimestamp,
+        uint256 currentVal
+    )
         private
         pure
         returns (Observation memory newObservation)
@@ -113,7 +117,7 @@ library TwAvg {
         // reject values whose time-weighted contribution could overflow the uint216 accumulator: without
         // this, a single oversized value can be accepted while little time has passed and then permanently
         // stick the write path once enough time elapses (cumulative + val * dt reverts on every write)
-        if (currentVal > MAX_TRACKED_VAL) revert TrackedValTooLarge();
+        require(currentVal <= MAX_TRACKED_VAL, TrackedValTooLarge());
 
         // if cardinality is below the cap, we can bump cardinality to cardinalityCap
         // index has to be at the end of the array's usable slots to maintain ordering
@@ -122,7 +126,7 @@ library TwAvg {
         // wrap index around to the beginning of the observations array if cardinality is at capacity
         state.index = (state.index + 1) % state.cardinality;
         // use the most recent observation to calculate the next observation and store it at the new index
-        state.observations[state.index] = calcObservation(recentObservation, blockTimestamp, currentVal);
+        state.observations[state.index] = _calcObservation(recentObservation, blockTimestamp, currentVal);
     }
 
     /// @notice Fetches the observations beforeOrAt & atOrAfter a target such that target is in [beforeOrAt, atOrAfter].
@@ -133,7 +137,11 @@ library TwAvg {
     /// @param targetTimestamp The timestamp to bracket beforeOrAt & atOrAfter around.
     /// @return beforeOrAt The observation recorded before, or at, the target.
     /// @return atOrAfter The observation recorded at, or after, the target.
-    function binarySearch(State storage state, uint16 oldestObservationIndex, uint32 targetTimestamp)
+    function _binarySearch(
+        State storage state,
+        uint16 oldestObservationIndex,
+        uint32 targetTimestamp
+    )
         private
         view
         returns (Observation memory beforeOrAt, Observation memory atOrAfter)
@@ -176,7 +184,11 @@ library TwAvg {
     /// @param currentVal The current value.
     /// @return beforeOrAt The observation which occurred at, or before, the given timestamp.
     /// @return atOrAfter The observation which occurred at, or after, the given timestamp.
-    function surrounding(State storage state, uint32 targetTimestamp, uint256 currentVal)
+    function _surrounding(
+        State storage state,
+        uint32 targetTimestamp,
+        uint256 currentVal
+    )
         private
         view
         returns (Observation memory beforeOrAt, Observation memory atOrAfter)
@@ -197,10 +209,10 @@ library TwAvg {
         if (targetTimestamp == newest.timestamp) return (newest, newest);
         // if target timestamp is after the most recent observation, we know beforeOrAt = most recent observation
         // and atOrAfter must be calculated based on the current value and time passed since most recent observation
-        if (targetTimestamp > newest.timestamp) return (newest, calcObservation(newest, targetTimestamp, currentVal));
+        if (targetTimestamp > newest.timestamp) return (newest, _calcObservation(newest, targetTimestamp, currentVal));
 
         // if we've reached this point, we have to binary search
-        return binarySearch(state, oldestObservationIndex, targetTimestamp);
+        return _binarySearch(state, oldestObservationIndex, targetTimestamp);
     }
 
     /// @notice Returns the cumulative value at any timestamp from the oldest observation to block.timestamp.
@@ -220,14 +232,18 @@ library TwAvg {
         uint32 blockTimestamp,
         uint32 targetTimestamp,
         uint256 currentVal
-    ) internal view returns (uint216 cumulativeVal, uint32 targetUsed) {
+    )
+        internal
+        view
+        returns (uint216 cumulativeVal, uint32 targetUsed)
+    {
         if (targetTimestamp == blockTimestamp) {
             Observation memory newest = state.observations[state.index];
-            if (newest.timestamp != blockTimestamp) newest = calcObservation(newest, blockTimestamp, currentVal);
+            if (newest.timestamp != blockTimestamp) newest = _calcObservation(newest, blockTimestamp, currentVal);
             return (newest.cumulativeVal, targetTimestamp);
         }
 
-        (Observation memory beforeOrAt, Observation memory atOrAfter) = surrounding(state, targetTimestamp, currentVal);
+        (Observation memory beforeOrAt, Observation memory atOrAfter) = _surrounding(state, targetTimestamp, currentVal);
 
         // early return if one of the observations has a timestamp equal to the target (or target is before the oldest)
         if (targetTimestamp <= beforeOrAt.timestamp) {
@@ -254,7 +270,12 @@ library TwAvg {
     /// @param blockTimestamp The current block timestamp truncated to uint32.
     /// @param currentVal The current value.
     /// @return twAvg The calculated time weighted average.
-    function timeWeightedAvg(State storage state, uint32 lookbackWindow, uint32 blockTimestamp, uint256 currentVal)
+    function timeWeightedAvg(
+        State storage state,
+        uint32 lookbackWindow,
+        uint32 blockTimestamp,
+        uint256 currentVal
+    )
         internal
         view
         returns (uint256 twAvg)

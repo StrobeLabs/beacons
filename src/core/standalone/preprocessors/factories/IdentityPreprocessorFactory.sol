@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {Identity} from "../Identity.sol";
+import { Identity } from "../Identity.sol";
 
 /// @title IdentityPreprocessorFactory
 /// @notice A factory for creating Identity preprocessor instances.

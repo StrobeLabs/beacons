@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/src/utils/SafeCastLib.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
+import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 
-import {Bounded} from "../../../src/core/standalone/transforms/Bounded.sol";
-import {EXP_OVERFLOW, EXP_UNDERFLOW, INT_WAD, WAD} from "../../../src/libraries/Constants.sol";
-import {Test} from "forge-std/Test.sol";
+import { Bounded } from "../../../src/core/standalone/transforms/Bounded.sol";
+import { EXP_OVERFLOW, EXP_UNDERFLOW, INT_WAD, WAD } from "../../../src/libraries/Constants.sol";
+import { Test } from "forge-std/Test.sol";
 
 contract BoundedTest is Test {
     using FixedPointMathLib for *;
@@ -39,7 +39,12 @@ contract BoundedTest is Test {
         assertLe(index, maxIndex);
     }
 
-    function testFuzz_toZSpace_RoundTrips(uint256 minIndex, uint256 maxIndex, uint256 steepness, int256 zSpaceIndex)
+    function testFuzz_toZSpace_RoundTrips(
+        uint256 minIndex,
+        uint256 maxIndex,
+        uint256 steepness,
+        int256 zSpaceIndex
+    )
         public
     {
         maxIndex = bound(maxIndex, 3, MAX_ROUNDTRIP_MAX_INDEX);
@@ -63,7 +68,12 @@ contract BoundedTest is Test {
         assertApproxEqRel(transform.toIndex(roundTripZSpaceIndex), index, 0.0001e18);
     }
 
-    function testFuzz_toZSpace_Reverts_OnBounds(uint256 minIndex, uint256 maxIndex, uint256 steepness, bool useMax)
+    function testFuzz_toZSpace_Reverts_OnBounds(
+        uint256 minIndex,
+        uint256 maxIndex,
+        uint256 steepness,
+        bool useMax
+    )
         public
     {
         maxIndex = bound(maxIndex, 2, LARGEST_REACHABLE_MAX_INDEX);
@@ -77,8 +87,8 @@ contract BoundedTest is Test {
     }
 
     /// @dev A config whose reachable maximum over the safe z domain exceeds uint128 is rejected: perp
-    ///      accrual narrows the beacon index to uint128, so otherwise a single neutral update could snap
-    ///      the published index past the cast and brick every market action.
+    /// accrual narrows the beacon index to uint128, so otherwise a single neutral update could snap
+    /// the published index past the cast and brick every market action.
     function testFuzz_ReachableIndexOutOfRange(uint256 minIndex, uint256 maxIndex, uint256 steepness) public {
         minIndex = bound(minIndex, 0, LARGEST_REACHABLE_MAX_INDEX);
         // range >= 4 * uint128.max forces reachableMax = minIndex + range * sigmoid(EXP_OVERFLOW) above
@@ -91,7 +101,7 @@ contract BoundedTest is Test {
     }
 
     /// @dev The reachable maximum is strictly below maxIndex, so maxIndex == uint128.max is accepted and
-    ///      every reachable output (toIndex saturates at EXP_OVERFLOW) fits uint128.
+    /// every reachable output (toIndex saturates at EXP_OVERFLOW) fits uint128.
     function test_ReachableIndex_AcceptsAtUint128Boundary() public {
         Bounded transform = new Bounded(0, LARGEST_REACHABLE_MAX_INDEX, WAD);
         // 1e36 * WAD saturates the clamp at EXP_OVERFLOW, so toIndex returns the reachable maximum.

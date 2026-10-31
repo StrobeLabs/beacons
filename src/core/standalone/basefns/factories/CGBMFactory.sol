@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {CGBM} from "../CGBM.sol";
+import { CGBM } from "../CGBM.sol";
 
 /// @title CGBMFactory
 /// @notice A factory for creating CGBM base function instances.
@@ -22,7 +22,10 @@ contract CGBMFactory {
         uint256 decay,
         uint256 initialSigmaRatio,
         uint256 minVariance
-    ) external returns (CGBM) {
+    )
+        external
+        returns (CGBM)
+    {
         return new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio, minVariance, msg.sender);
     }
 }

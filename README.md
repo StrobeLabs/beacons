@@ -8,6 +8,7 @@ Ensure [just is installed](https://just.systems/man/en/packages.html).
 
 ```sh
 just
+bun install --frozen-lockfile
 ```
 
 #### Deploy
@@ -35,4 +36,6 @@ This will output graphs in `tools/beacon-grapher/output`.
 
 #### Building, Testing, Formatting etc.
 
-`forge` should be used for building, testing, formatting, and other actions not found above. More information [here](https://getfoundry.sh/forge/overview).
+Use `forge build` and `forge test` for compilation and tests. `just full-check` runs Solidity linting, Solidity
+formatting, and Prettier checks; `just full-write` applies their fixes. The pre-commit hook runs the same formatters and
+Solidity lint fixes on staged files.

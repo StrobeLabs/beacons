@@ -14,7 +14,10 @@ interface IGroupFn {
     /// @param zSpaceIndices The current z-space indices. Each element is scaled by WAD.
     /// @param prediction The prediction for the group. Each element is scaled by WAD.
     /// @return newZSpaceIndices The updated z-space indices. Each element is scaled by WAD.
-    function zSpaceIndices(int256[] memory zSpaceIndices, uint256[] memory prediction)
+    function zSpaceIndices(
+        int256[] memory zSpaceIndices,
+        uint256[] memory prediction
+    )
         external
         returns (int256[] memory);
 }
