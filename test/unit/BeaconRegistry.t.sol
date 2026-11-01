@@ -21,6 +21,9 @@ contract BeaconRegistryTest is Test {
     }
 
     function test_RegisterAndUnregister_HappyPath() public {
+        vm.expectEmit(true, true, true, true, address(registry));
+        emit IBeaconRegistry.BeaconRegistered(IBeacon(address(beacon)), 1e18);
+
         vm.prank(owner);
         registry.registerBeacon(IBeacon(address(beacon)));
         assertTrue(registry.isBeaconRegistered(IBeacon(address(beacon))));

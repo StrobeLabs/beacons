@@ -3,6 +3,7 @@ pragma solidity 0.8.30;
 
 import { Test } from "forge-std/Test.sol";
 import { ECDSAVerifier } from "src/verifiers/ECDSA/ECDSAVerifier.sol";
+import { signMeasurement } from "./Measurements.sol";
 
 abstract contract ECDSAVerifierFixture is Test {
     address public signer;
@@ -25,7 +26,7 @@ abstract contract ECDSAVerifierFixture is Test {
         internal
         returns (uint256[] memory)
     {
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(pk, target.digest(measurement, nonce));
-        return target.verify(abi.encodePacked(r, s, v), abi.encode(measurement, nonce));
+        (bytes memory signature, bytes memory inputs) = signMeasurement(vm, target, pk, measurement, nonce);
+        return target.verify(signature, inputs);
     }
 }

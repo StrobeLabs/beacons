@@ -13,6 +13,7 @@ import { ICallerBound } from "src/interfaces/ICallerBound.sol";
 import { IMemberBeacon } from "src/interfaces/IMemberBeacon.sol";
 import { ECDSAVerifier } from "src/verifiers/ECDSA/ECDSAVerifier.sol";
 import { Test } from "forge-std/Test.sol";
+import { signMeasurement, singleton } from "../utils/Measurements.sol";
 
 contract BindingIntegrationTest is Test {
     uint256 internal constant _WAD = 1e18;
@@ -34,9 +35,7 @@ contract BindingIntegrationTest is Test {
         verifier.bind(address(beacon));
         assertEq(verifier.authorizedCaller(), address(beacon));
 
-        bytes memory proof;
-        bytes memory inputs;
-        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(123), 1);
+        (bytes memory proof, bytes memory inputs) = signMeasurement(vm, verifier, signerPk, singleton(123), 1);
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
@@ -59,9 +58,7 @@ contract BindingIntegrationTest is Test {
         assertEq(verifier.authorizedCaller(), address(beacon));
         assertEq(baseFn.authorizedCaller(), address(beacon));
 
-        bytes memory proof;
-        bytes memory inputs;
-        (proof, inputs) = _signedMeasurement(verifier, _singleMeasurement(_WAD), 1);
+        (bytes memory proof, bytes memory inputs) = signMeasurement(vm, verifier, signerPk, singleton(_WAD), 1);
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
@@ -93,9 +90,7 @@ contract BindingIntegrationTest is Test {
         assertEq(verifier.authorizedCaller(), address(groupManager));
         assertEq(groupFn.authorizedCaller(), address(groupManager));
 
-        bytes memory proof;
-        bytes memory inputs;
-        (proof, inputs) = _signedMeasurement(verifier, _groupPrediction(), 1);
+        (bytes memory proof, bytes memory inputs) = signMeasurement(vm, verifier, signerPk, _groupPrediction(), 1);
 
         vm.prank(attacker);
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
@@ -116,11 +111,6 @@ contract BindingIntegrationTest is Test {
         assertTrue(after0 != before0 || after1 != before1);
     }
 
-    function _singleMeasurement(uint256 value) internal pure returns (uint256[] memory measurement) {
-        measurement = new uint256[](1);
-        measurement[0] = value;
-    }
-
     function _groupPrediction() internal pure returns (uint256[] memory prediction) {
         prediction = new uint256[](3);
         prediction[0] = 0.2e18;
@@ -132,20 +122,5 @@ contract BindingIntegrationTest is Test {
         ema = new uint256[](2);
         ema[0] = _WAD;
         ema[1] = _WAD;
-    }
-
-    function _signedMeasurement(
-        ECDSAVerifier verifier,
-        uint256[] memory measurement,
-        uint256 nonce
-    )
-        internal
-        view
-        returns (bytes memory proof, bytes memory inputs)
-    {
-        bytes32 digest = verifier.digest(measurement, nonce);
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
-        proof = abi.encodePacked(r, s, v);
-        inputs = abi.encode(measurement, nonce);
     }
 }

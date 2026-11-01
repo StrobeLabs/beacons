@@ -6,9 +6,9 @@ import { GMNormalize } from "src/core/group/transforms/GMNormalize.sol";
 import { Softmax } from "src/core/group/transforms/Softmax.sol";
 import { IGroupFn } from "src/interfaces/IGroupFn.sol";
 import { IMemberBeacon } from "src/interfaces/IMemberBeacon.sol";
-import { IVerifier } from "src/interfaces/IVerifier.sol";
 import { Q96, WAD } from "src/libraries/Constants.sol";
 import { Test } from "forge-std/Test.sol";
+import { DecodingVerifier } from "../../mocks/DecodingVerifier.sol";
 
 contract GroupManagerTest is Test {
     function test_MemberBeacon_Index_TracksLastAcceptedUpdate() public {
@@ -23,7 +23,7 @@ contract GroupManagerTest is Test {
         uint256[] memory initialIndices = transform.toIndices(initialZSpaceIndices);
 
         GroupManager manager =
-            new GroupManager(initialIndices, new MockGroupVerifier(), new ConstantGroupFn(), transform);
+            new GroupManager(initialIndices, new DecodingVerifier(), new ConstantGroupFn(), transform);
         IMemberBeacon[] memory beacons = manager.memberBeacons();
 
         for (uint256 i = 0; i < beacons.length; i++) {
@@ -50,7 +50,7 @@ contract GroupManagerTest is Test {
 
         uint256[] memory initialIndices = transform.toIndices(initialZSpaceIndices);
         GroupManager manager =
-            new GroupManager(initialIndices, new MockGroupVerifier(), new ConstantGroupFn(), transform);
+            new GroupManager(initialIndices, new DecodingVerifier(), new ConstantGroupFn(), transform);
 
         IMemberBeacon[] memory beacons = manager.memberBeacons();
         manager.update("", abi.encode(_predictionArray(3)));
@@ -70,7 +70,7 @@ contract GroupManagerTest is Test {
 
         uint256[] memory initialIndices = transform.toIndices(initialZSpaceIndices);
         GroupManager manager =
-            new GroupManager(initialIndices, new MockGroupVerifier(), new ConstantGroupFn(), transform);
+            new GroupManager(initialIndices, new DecodingVerifier(), new ConstantGroupFn(), transform);
 
         IMemberBeacon[] memory beacons = manager.memberBeacons();
         manager.update("", abi.encode(_predictionArray(3)));
@@ -79,12 +79,6 @@ contract GroupManagerTest is Test {
             (uint256 index,) = beacons[i].index();
             assertApproxEqAbs(index, initialIndices[i], initialIndices[i] / 1e9 + 1);
         }
-    }
-}
-
-contract MockGroupVerifier is IVerifier {
-    function verify(bytes calldata, bytes calldata inputs) external pure returns (uint256[] memory measurement) {
-        measurement = abi.decode(inputs, (uint256[]));
     }
 }
 

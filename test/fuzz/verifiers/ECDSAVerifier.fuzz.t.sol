@@ -4,6 +4,7 @@ pragma solidity 0.8.30;
 import { ICallerBound } from "src/interfaces/ICallerBound.sol";
 import { ECDSAVerifier } from "src/verifiers/ECDSA/ECDSAVerifier.sol";
 import { ECDSAVerifierFixture } from "../../utils/ECDSAVerifierFixture.sol";
+import { signMeasurement } from "../../utils/Measurements.sol";
 
 contract ECDSAVerifierFuzzTest is ECDSAVerifierFixture {
     function testFuzz_verify(uint256[] calldata measurement1, uint256[] calldata measurement2) public {
@@ -22,17 +23,15 @@ contract ECDSAVerifierFuzzTest is ECDSAVerifierFixture {
         (, uint256 invalidSignerPk) = makeAddrAndKey(invalidSignerSeed);
         vm.assume(invalidSignerPk != signerPk);
 
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(invalidSignerPk, verifier.digest(measurement, nonce));
+        (bytes memory signature, bytes memory inputs) =
+            signMeasurement(vm, verifier, invalidSignerPk, measurement, nonce);
 
         vm.expectRevert(ECDSAVerifier.InvalidSigner.selector);
-        verifier.verify(abi.encodePacked(r, s, v), abi.encode(measurement, nonce));
+        verifier.verify(signature, inputs);
     }
 
     function testFuzz_verify_Reverts_InvalidNonceOnReplay(uint256[] calldata measurement) public {
-        bytes32 digest = verifier.digest(measurement, 1);
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
-        bytes memory signature = abi.encodePacked(r, s, v);
-        bytes memory encodedInputs = abi.encode(measurement, 1);
+        (bytes memory signature, bytes memory encodedInputs) = signMeasurement(vm, verifier, signerPk, measurement, 1);
 
         assertEq(verifier.verify(signature, encodedInputs), measurement);
 
@@ -41,10 +40,7 @@ contract ECDSAVerifierFuzzTest is ECDSAVerifierFixture {
     }
 
     function testFuzz_verify_Reverts_CrossContractReuse(uint256[] calldata measurement) public {
-        bytes32 digest = verifier.digest(measurement, 1);
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
-        bytes memory signature = abi.encodePacked(r, s, v);
-        bytes memory encodedInputs = abi.encode(measurement, 1);
+        (bytes memory signature, bytes memory encodedInputs) = signMeasurement(vm, verifier, signerPk, measurement, 1);
 
         assertEq(verifier.verify(signature, encodedInputs), measurement);
 
@@ -67,11 +63,11 @@ contract ECDSAVerifierFuzzTest is ECDSAVerifierFixture {
     function test_verify_Reverts_WhenCallerIsNotAuthorized(uint256[] calldata measurement, uint256 nonce) public {
         ECDSAVerifier unboundVerifier = new ECDSAVerifier(signer, address(this));
 
-        bytes32 digest = unboundVerifier.digest(measurement, nonce);
-        (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
+        (bytes memory signature, bytes memory inputs) =
+            signMeasurement(vm, unboundVerifier, signerPk, measurement, nonce);
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
-        unboundVerifier.verify(abi.encodePacked(r, s, v), abi.encode(measurement, nonce));
+        unboundVerifier.verify(signature, inputs);
     }
 
     function test_bind_Reverts_WhenCalledTwice(address otherCaller) public {
