@@ -16,6 +16,7 @@ import { IMemberBeacon } from "../src/interfaces/IMemberBeacon.sol";
 import { IVerifier } from "../src/interfaces/IVerifier.sol";
 import { Q96, WAD } from "../src/libraries/Constants.sol";
 import { ECDSAVerifier } from "../src/verifiers/ECDSA/ECDSAVerifier.sol";
+import { randomPrediction } from "./utils/RandomPrediction.sol";
 import { Script } from "forge-std/Script.sol";
 import { Test } from "forge-std/Test.sol";
 import { console } from "forge-std/console.sol";
@@ -62,7 +63,7 @@ contract DiscreteAllocationScript is Script, Test {
         IMemberBeacon[] memory beacons = manager.memberBeacons();
 
         for (uint256 i = 0; i < UPDATE_COUNT; i++) {
-            uint256[] memory prediction = _randomPrediction();
+            uint256[] memory prediction = randomPrediction(vm, NUM_CLASSES);
 
             bytes32 digest = ECDSAVerifier(address(verifier)).digest(prediction, i);
             (uint8 v, bytes32 r, bytes32 s) = vm.sign(signerPk, digest);
@@ -79,23 +80,5 @@ contract DiscreteAllocationScript is Script, Test {
                 console.log("Update %d: skipped (irrelevant class highest)", i);
             }
         }
-    }
-
-    function _randomPrediction() internal view returns (uint256[] memory prediction) {
-        prediction = new uint256[](NUM_CLASSES);
-        uint256 sum;
-
-        for (uint256 i = 0; i < NUM_CLASSES; i++) {
-            prediction[i] = vm.randomUint(1, WAD);
-            sum += prediction[i];
-        }
-
-        // Give the last class the rounding remainder so the probabilities sum to WAD.
-        uint256 normalizedSum;
-        for (uint256 i = 0; i < NUM_CLASSES - 1; i++) {
-            prediction[i] = prediction[i].mulDiv(WAD, sum);
-            normalizedSum += prediction[i];
-        }
-        prediction[NUM_CLASSES - 1] = WAD - normalizedSum;
     }
 }
