@@ -19,6 +19,13 @@ Run `forge build` to compile the contracts and `forge test` to run the tests. Ru
 with Solhint and Forge, and other project files with Prettier. Use `just full-write` to apply fixes. The pre-commit hook
 formats staged files and applies Solidity lint fixes.
 
+To reproduce a CI test step locally, run its recipe with the CI profile.
+
+```sh
+FOUNDRY_PROFILE=ci just test-unit-integration
+FOUNDRY_PROFILE=ci just test-fuzz
+```
+
 ## Deploy
 
 Copy `.env.example` to `.env` and set the RPC URL for your chain. Set `ETHERSCAN_API_KEY` if you use `--verify`. Import
