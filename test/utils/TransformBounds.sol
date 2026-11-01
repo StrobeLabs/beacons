@@ -5,15 +5,15 @@ import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 import { EXP_OVERFLOW, EXP_UNDERFLOW, WAD } from "src/libraries/Constants.sol";
 
-// Setting maxIndex to the uint128 limit keeps the entire bounded sigmoid below that limit.
+// The bounded sigmoid stays below maxIndex, even when maxIndex is uint128.max.
 uint256 constant LARGEST_REACHABLE_MAX_INDEX = uint256(type(uint128).max);
 
 abstract contract UnboundedLimits {
     using FixedPointMathLib for *;
     using SafeCastLib for int256;
 
-    // smallest initial index whose minimum reachable output (initialIndex * e^EXP_UNDERFLOW) is nonzero
+    // At the minimum exponent, this seed still produces a nonzero index.
     uint256 public immutable MIN_INITIAL_INDEX = WAD / EXP_UNDERFLOW.expWad().toUint256() + 1;
-    // largest initial index whose maximum reachable output (initialIndex * e^EXP_OVERFLOW) fits uint128
+    // At the maximum exponent, this seed still produces an index that fits in uint128.
     uint256 public immutable MAX_INITIAL_INDEX = uint256(type(uint128).max).divWad(EXP_OVERFLOW.expWad().toUint256());
 }

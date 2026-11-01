@@ -5,8 +5,8 @@ tracks.
 
 ## Set up
 
-Install [just](https://just.systems/man/en/packages.html) and Bun 1.4.2. Run these commands from the repository root to
-select the Foundry release in `.foundry-version`, fetch the Solidity dependencies, and install the development tools.
+Install [just](https://just.systems/man/en/packages.html) and Bun 1.4.2. From the repository root, run `just` to select
+the pinned Foundry release and fetch Solidity dependencies. Bun installs the lint and formatting tools.
 
 ```sh
 just
@@ -15,9 +15,10 @@ bun install --frozen-lockfile
 
 ## Build and test
 
-Run `forge build` to compile the contracts and `forge test` to run the tests. Run `just full-check` to check Solidity
-with Solhint and Forge, and other project files with Prettier. Use `just full-write` to apply fixes. The pre-commit hook
-formats staged files and applies Solidity lint fixes.
+`forge build` compiles the contracts. `forge test` runs the test suite.
+
+Use `just full-check` to run Solhint, Forge formatting checks, and Prettier. Use `just full-write` to apply their fixes.
+The pre-commit hook formats staged files and applies Solidity lint fixes.
 
 ## Deploy
 
@@ -29,8 +30,8 @@ cast wallet import devKey --interactive
 ```
 
 Choose `base`, `base-sepolia`, `arbitrum`, or `arbitrum-sepolia`. Pass the contract name, chain, and constructor
-arguments to `just deploy`. This command broadcasts the deployment. To deploy the registry on Base Sepolia, set
-`OWNER_ADDRESS` to the initial registry owner's address and run the command below.
+arguments to `just deploy`, which broadcasts the deployment. This example deploys the registry on Base Sepolia. Set
+`OWNER_ADDRESS` to the registry owner's address first.
 
 ```sh
 just deploy BeaconRegistry base-sepolia "$OWNER_ADDRESS"
