@@ -5,18 +5,18 @@ Use the `justfile` for local commands, `foundry.toml` for compiler and formatter
 
 ## Contracts
 
-- Consumers import contracts directly from the published `src/` tree. Treat those paths as part of the package API.
+- Preserve published `src/` paths. Other contracts import Beacons files directly.
 - Use the GPL-3.0-or-later SPDX header and the exact Solidity version configured in `foundry.toml`.
 - Group production imports by dependency, then by local interface, library, and contract. Sort paths within each group.
 - Document public and external functions with NatSpec. Put shared behavior on the interface and use `@inheritdoc` on
-  implementations. Document units, timestamp semantics, and binding requirements where callers rely on them.
+  implementations. Specify the units, what each timestamp records, and who must bind each component.
 
 ## Tests
 
-- Put single-component behavior in `test/unit/`. Use `test/integration/` for interactions between real contracts, such
-  as a factory creating a beacon and the new beacon enforcing its keeper.
-- Put parameterized tests in `test/fuzz/`, in `*.fuzz.t.sol` files with contract names ending in `FuzzTest`. CI selects
-  the fuzz suite by contract name. Forge fuzzes any test function with inputs, whatever its name.
+- Put tests for one component in `test/unit/`. Use `test/integration/` when real contracts work together. For example,
+  test that a beacon created by a factory accepts updates only from its configured keeper.
+- Forge fuzzes any test function that takes inputs. Put these tests in `test/fuzz/` and use the `.fuzz.t.sol` file
+  suffix. End each suite's contract name with `FuzzTest` so CI includes it in the fuzz step.
 - Put reusable test doubles in `test/mocks/` and shared test setup in `test/utils/`. Keep fixtures free of test
-  functions. Set the signer and bind each caller explicitly in tests where their identities affect the assertion.
-- Check event payloads and the emitting address when the event is part of the behavior under test.
+  functions. When a test checks who can sign or call a contract, show the signer and the binding in the test.
+- When testing an event, check its arguments and which contract emitted it.
