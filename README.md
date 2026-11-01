@@ -6,7 +6,7 @@ tracks.
 ## Set up
 
 Install [just](https://just.systems/man/en/packages.html) and Bun 1.4.2. Run these commands from the repository root to
-install Foundry if needed, fetch the Solidity dependencies, and install the development tools.
+select the Foundry release in `.foundry-version`, fetch the Solidity dependencies, and install the development tools.
 
 ```sh
 just

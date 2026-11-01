@@ -1,0 +1,11 @@
+name: Set up Foundry
+description: Install the Foundry release selected by the repository.
+runs:
+  using: composite
+  steps:
+    - id: foundry
+      shell: bash
+      run: echo "version=$(cat .foundry-version)" >> "$GITHUB_OUTPUT"
+    - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+      with:
+        version: ${{ steps.foundry.outputs.version }}

@@ -1,9 +1,13 @@
 default:
     #!/usr/bin/env bash
-    if ! command -v forge &> /dev/null; then
-        echo "Foundry not found, installing..."
-        curl -L https://foundry.paradigm.xyz | bash
-        ~/.foundry/bin/foundryup
+    set -euo pipefail
+    version=$(cat .foundry-version)
+    if ! forge --version 2>/dev/null | grep -Fxq "forge Version: ${version#v}"; then
+        export PATH="${FOUNDRY_DIR:-$HOME/.foundry}/bin:$PATH"
+        if ! command -v foundryup >/dev/null; then
+            curl -fsSL https://foundry.paradigm.xyz | bash
+        fi
+        foundryup --install "$version"
     fi
     forge install
 
