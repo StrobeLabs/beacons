@@ -1,5 +1,5 @@
 name: Set up Foundry
-description: Install the Foundry release selected by the repository.
+description: Install the Foundry release pinned in .foundry-version.
 runs:
   using: composite
   steps:
