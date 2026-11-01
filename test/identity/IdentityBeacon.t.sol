@@ -5,8 +5,6 @@ import { IdentityBeacon } from "../../src/core/identity/IdentityBeacon.sol";
 import { IVerifier } from "../../src/interfaces/IVerifier.sol";
 import { Test } from "forge-std/Test.sol";
 
-/// @notice H-01 end-to-end: a beacon update must attribute the elapsed interval to the value that was
-/// active during it (the previous index), not to the newly written value.
 contract IdentityBeaconTwapTest is Test {
     function _singleValue(uint256 value) internal pure returns (uint256[] memory arr) {
         arr = new uint256[](1);
@@ -36,19 +34,17 @@ contract IdentityBeaconTwapTest is Test {
         IdentityBeacon beacon = new IdentityBeacon(new MockIdentityVerifier(), 100);
         beacon.increaseCardinalityCap(10);
 
-        // value 100 holds for one day, then updates to 200
         vm.warp(t0 + 1 days);
         beacon.update("", abi.encode(_singleValue(200)));
 
-        // one more day passes at 200
         vm.warp(t0 + 2 days);
 
-        // window [t0, t0 + 2d]: 100 over day 1, 200 over day 2 => average 150 (the bug would report 200)
+        // The index held at 100 for the first day and 200 for the second.
         assertEq(beacon.twAvg(2 days), 150);
     }
 }
 
-/// @dev Returns the inputs decoded as the verified data array (no signature checking).
+/// @dev Decodes measurements without checking a signature.
 contract MockIdentityVerifier is IVerifier {
     function verify(bytes calldata, bytes calldata inputs) external pure returns (uint256[] memory) {
         return abi.decode(inputs, (uint256[]));

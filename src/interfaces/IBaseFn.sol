@@ -2,20 +2,20 @@
 pragma solidity 0.8.30;
 
 /// @title IBaseFn
-/// @notice Interface for base functions that convert predictions into z-space index deltas.
+/// @notice Converts a prediction into a change in the z-space index.
 interface IBaseFn {
-    /// @notice Thrown when an unexpected prediction is received.
+    /// @notice The prediction is outside the base function's domain.
     error InvalidPrediction();
 
     /// @notice Calculates the z-space index delta from a prediction.
-    /// @param prediction The prediction. Scaled by WAD.
+    /// @param prediction The WAD-scaled prediction.
     /// @return zDelta The z-space index delta.
     function zDelta(uint256 prediction) external returns (int256);
 
-    /// @notice The per-update price-neutral (Itô) correction c_t for the most recent zDelta.
-    /// @dev F_{t-1}-measurable, computed from the pre-observation snapshot in zDelta. A drift-correcting
-    /// transform (Unbounded) has the beacon subtract it so E[exp(dz - c_t) | F] = 1; 0 on a no-signal
-    /// step. Base functions with no scalar price-space drift may return 0.
-    /// @return correction The correction c_t. Scaled by WAD (signed).
+    /// @notice Returns the price-neutral (Itô) correction for the last call to zDelta.
+    /// @dev With Unbounded, the beacon subtracts c_t from dz before clamping. DGBM computes the binary
+    /// log moment ln E[exp(dz) | F_{t-1}] from the pre-observation state. CGBM uses a second-order approximation
+    /// and returns zero on a no-signal step. Base functions with no scalar price drift may return zero.
+    /// @return correction The signed, WAD-scaled correction c_t.
     function driftCorrection() external view returns (int256);
 }

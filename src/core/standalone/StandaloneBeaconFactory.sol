@@ -9,9 +9,10 @@ import { IVerifier } from "../../interfaces/IVerifier.sol";
 import { StandaloneBeacon } from "./StandaloneBeacon.sol";
 
 /// @title StandaloneBeaconFactory
-/// @notice A factory for creating StandaloneBeacon instances with generic components.
+/// @notice Deploys standalone beacons with caller-supplied components.
 contract StandaloneBeaconFactory {
-    /// @notice Creates a new StandaloneBeacon.
+    /// @notice Deploys the beacon. Each caller-bound component still needs its binder to authorize the new
+    /// beacon.
     /// @param verifier The verifier instance.
     /// @param preprocessor The preprocessor instance.
     /// @param baseFn The base function instance.

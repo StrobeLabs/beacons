@@ -4,10 +4,10 @@ pragma solidity 0.8.30;
 import { Identity } from "../Identity.sol";
 
 /// @title IdentityPreprocessorFactory
-/// @notice A factory for creating Identity preprocessor instances.
+/// @notice Deploys Identity preprocessors.
 contract IdentityPreprocessorFactory {
-    /// @notice Creates a new Identity preprocessor.
-    /// @param measurementScale The measurement scale for the preprocessor.
+    /// @notice Creates a preprocessor with the supplied measurement scale.
+    /// @param measurementScale The raw measurement value that represents one.
     /// @return preprocessor The newly created Identity instance.
     function createPreprocessor(uint256 measurementScale) external returns (Identity) {
         return new Identity(measurementScale);

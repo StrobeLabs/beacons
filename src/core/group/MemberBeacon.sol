@@ -10,7 +10,7 @@ import { IUpdatable } from "../../interfaces/IUpdatable.sol";
 import { TwAvg } from "../../libraries/TwAvg.sol";
 
 /// @title MemberBeacon
-/// @notice See the documentation in {IMemberBeacon}.
+/// @notice Publishes one group member's index and its time-weighted average.
 contract MemberBeacon is IMemberBeacon {
     using TwAvg for TwAvg.State;
 
@@ -28,7 +28,7 @@ contract MemberBeacon is IMemberBeacon {
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes MemberBeacon configuration.
+    /// @notice Sets the manager and starts the index history at the initial value.
     /// @param groupManager_ The manager authorized to update this member beacon.
     /// @param initialIndex The creator-supplied initial index, using the consumer's index scale.
     constructor(IGroupManager groupManager_, uint256 initialIndex) {
@@ -67,7 +67,7 @@ contract MemberBeacon is IMemberBeacon {
     function update(uint256 nextIndex) external override {
         require(msg.sender == address(_GROUP_MANAGER), UnauthorizedUpdate());
 
-        // record the previous index over the elapsed interval before overwriting it
+        // The previous index applies to the interval that just ended.
         _twAvgState.write(uint32(block.timestamp), _index);
 
         _index = nextIndex;

@@ -25,7 +25,6 @@ contract BeaconRegistryTest is Test {
         registry.registerBeacon(IBeacon(address(beacon)));
         assertTrue(registry.isBeaconRegistered(IBeacon(address(beacon))));
 
-        // a well-behaved beacon emits its real index at unregistration
         vm.expectEmit(true, true, true, true, address(registry));
         emit IBeaconRegistry.BeaconUnregistered(IBeacon(address(beacon)), 1e18);
 
@@ -43,16 +42,13 @@ contract BeaconRegistryTest is Test {
         registry.unregisterBeacon(IBeacon(address(beacon)));
     }
 
-    /// @dev A beacon registered while healthy can later start reverting `index()`.
-    /// Revocation must still succeed -- otherwise a hostile/broken beacon stays registered forever.
-    /// Pre-fix (unregister called the index read directly) this reverted and left the beacon registered.
     function test_Unregister_SucceedsWhenBeaconIndexReverts() public {
         vm.prank(owner);
         registry.registerBeacon(IBeacon(address(beacon)));
 
         beacon.arm(); // index() now reverts
 
-        // the reverting index() must not block de-registration; metadata falls back to 0
+        // The registry emits zero when index() reverts.
         vm.expectEmit(true, true, true, true, address(registry));
         emit IBeaconRegistry.BeaconUnregistered(IBeacon(address(beacon)), 0);
 
@@ -63,8 +59,7 @@ contract BeaconRegistryTest is Test {
     }
 }
 
-/// @dev IBeacon whose index reads can be armed to revert, simulating a beacon that turns hostile/broken after
-/// registration.
+/// @dev After arm(), index() and twAvg() revert.
 contract ToggleBeacon is IBeacon {
     uint256 private _index;
     bool private _reverts;

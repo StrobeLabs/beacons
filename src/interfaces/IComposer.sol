@@ -2,10 +2,10 @@
 pragma solidity 0.8.30;
 
 /// @title IComposer
-/// @notice An interface for a composer that transforms a set of reference beacon indices into a composite beacon index.
+/// @notice Combines reference beacon indices into one basket index.
 interface IComposer {
-    /// @notice Composes a set of reference beacon indices into a composite beacon index.
-    /// @param indices The set of reference beacon indices.
+    /// @notice Calculates the basket index.
+    /// @param indices The indices in reference beacon order.
     /// @return index The composite beacon index.
     function compose(uint256[] memory indices) external view returns (uint256);
 }

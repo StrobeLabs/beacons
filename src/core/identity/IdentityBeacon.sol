@@ -9,14 +9,14 @@ import { IVerifier } from "../../interfaces/IVerifier.sol";
 import { TwAvg } from "../../libraries/TwAvg.sol";
 
 /// @title IdentityBeacon
-/// @notice A beacon that directly stores verified data as its index.
+/// @notice Uses a single verified measurement as its index.
 contract IdentityBeacon is IBeacon, IProofUpdatable {
     using TwAvg for TwAvg.State;
 
-    /// @notice Thrown when the length of the data array returned by the verifier is not 1.
+    /// @notice The verifier must return exactly one measurement.
     error InvalidDataLength();
 
-    /// @dev Authenticates reports accepted by this parent.
+    /// @dev Verifies the measurement submitted to update().
     IVerifier private immutable _VERIFIER;
 
     /// @dev The last published index in the configured index scale.
@@ -30,7 +30,8 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes IdentityBeacon configuration.
+    /// @notice Sets the initial index and starts its observation history.
+    /// @dev If the verifier uses caller binding, its binder must bind it to this beacon before the first update.
     /// @param verifier_ The verifier that authenticates measurements for this beacon.
     /// @param initialIndex The creator-supplied initial index, using the consumer's index scale.
     constructor(IVerifier verifier_, uint256 initialIndex) {
@@ -38,8 +39,6 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
         _index = initialIndex;
         _updatedAt = block.timestamp;
         _twAvgState.initialize(uint32(block.timestamp));
-        // the verifier is CallerBound; the deployer (its binder) must bind it to this beacon after
-        // construction before update() can be called.
     }
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -62,7 +61,7 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
         require(data.length == 1, InvalidDataLength());
         uint256 newIndex = data[0];
 
-        // record the previous index over the elapsed interval before overwriting it
+        // Credit the elapsed time to the previous index.
         _twAvgState.write(uint32(block.timestamp), _index);
 
         _index = newIndex;

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-// Script output is intentional.
 // solhint-disable no-console
 
 import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
@@ -26,16 +25,15 @@ contract BinaryDGBMUnbounded is Script, Test {
     using FixedPointMathLib for *;
 
     uint256 public immutable MEASUREMENT_SCALE = WAD;
-    uint256 public immutable THRESHOLD = 0.5e18; // 0.5
+    uint256 public immutable THRESHOLD = 0.5e18;
 
-    uint256 public immutable SIGMA_BASE = 0.01e18; // 0.1
-    uint256 public immutable DECAY = 0.99e18; // 0.99
-    uint256 public immutable SCALING_FACTOR = 1e18; // 1
-    uint256 public immutable INITIAL_POSITIVE_RATE = 0.5e18; // 0.5
+    uint256 public immutable SIGMA_BASE = 0.01e18;
+    uint256 public immutable DECAY = 0.99e18;
+    uint256 public immutable SCALING_FACTOR = 1e18;
+    uint256 public immutable INITIAL_POSITIVE_RATE = 0.5e18;
 
-    // Unbounded requires initialIndex * e^EXP_OVERFLOW to fit uint128 (perp consumers narrow the index),
-    // capping the initial index at ~8.8 * Q96; 50 * Q96 could exceed uint128 within the safe z domain.
-    uint256 public immutable INITIAL_INDEX = 5 * Q96; // 5
+    // The maximum exponent puts the upper limit for a uint128-safe initial index at about 8.8 * Q96.
+    uint256 public immutable INITIAL_INDEX = 5 * Q96;
 
     uint256 public immutable UPDATE_COUNT = 1000;
 
@@ -50,7 +48,6 @@ contract BinaryDGBMUnbounded is Script, Test {
         IBaseFn baseFn = new DGBM(SIGMA_BASE, DECAY, SCALING_FACTOR, INITIAL_POSITIVE_RATE, address(this));
         ITransform transform = new Unbounded(INITIAL_INDEX);
         IStandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, INITIAL_INDEX);
-        // this script is the binder for the CallerBound components; bind them to the beacon
         ICallerBound(address(verifier)).bind(address(beacon));
         ICallerBound(address(baseFn)).bind(address(beacon));
 

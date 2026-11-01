@@ -30,7 +30,6 @@ fn main() {
     let content = fs::read_to_string(&input_path).expect("Failed to read input file");
     let broadcast: BroadcastFile = serde_json::from_str(&content).expect("Failed to parse JSON");
 
-    // Group data by beacon name
     let mut beacons: BTreeMap<String, Vec<DataPoint>> = BTreeMap::new();
 
     for tx in &broadcast.transactions {
@@ -52,14 +51,13 @@ fn main() {
         }
     }
 
-    // Filter empty beacons
     let beacons: Vec<_> = beacons.into_iter().filter(|(_, pts)| !pts.is_empty()).collect();
     if beacons.is_empty() {
         eprintln!("No beacon data found");
         std::process::exit(1);
     }
 
-    // Calculate global Y range
+    // Use the same vertical scale for every beacon so their charts are comparable.
     let (y_min, y_max) = beacons.iter().flat_map(|(_, pts)| pts).fold(
         (f64::MAX, f64::MIN),
         |(min, max), p| (min.min(p.index).min(p.twavg), max.max(p.index).max(p.twavg)),
@@ -67,12 +65,10 @@ fn main() {
     let margin = (y_max - y_min) * 0.1;
     let y_range = (y_min - margin)..(y_max + margin);
 
-    // Output path
     let stem = Path::new(&input_path).file_stem().and_then(|s| s.to_str()).unwrap_or("output");
     let output_path = format!("tools/beacon-grapher/output/{}.png", stem);
     fs::create_dir_all("tools/beacon-grapher/output").ok();
 
-    // Draw charts
     let chart_height = 400u32;
     let total_height = chart_height * beacons.len() as u32;
     let root = BitMapBackend::new(&output_path, (1200, total_height)).into_drawing_area();

@@ -9,48 +9,46 @@ import { IGroupFn } from "../../../interfaces/IGroupFn.sol";
 import { WAD } from "../../../libraries/Constants.sol";
 
 /// @title ContinuousAllocation
-/// @notice A group function that calculates z-space indices by updating each index based on its prediction.
-/// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. The irrelevant
-/// class is treated as the 0th index.
+/// @notice Moves each relevant class index by the difference between its predicted and baseline shares.
+/// @dev Predictions contain at least two WAD-scaled scores. The first score belongs to the irrelevant class.
 contract ContinuousAllocation is IGroupFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
-    /// @notice Thrown when the number of classes < 2.
+    /// @notice The prediction needs at least two classes.
     error InvalidNumClasses();
-    /// @notice Thrown when classProbs do not sum to WAD.
+    /// @notice The baseline probabilities must sum to WAD.
     error InvalidClassProbsSum();
-    /// @notice Thrown when any classProb is zero or greater than or equal to WAD.
+    /// @notice Each baseline probability must be greater than zero and less than WAD.
     error InvalidClassProb();
-    /// @notice Thrown when sigmaBase == 0.
+    /// @notice sigmaBase must be nonzero.
     error InvalidSigmaBase();
-    /// @notice Thrown when scaleFactor == 0.
+    /// @notice scaleFactor must be nonzero.
     error InvalidScaleFactor();
-    /// @notice Thrown when decay is zero or greater than WAD.
+    /// @notice Decay must be greater than zero and at most WAD.
     error InvalidDecay();
 
-    /// @notice The number of indices in the family.
+    /// @notice The class count, including the irrelevant class.
     uint256 public immutable NUM_CLASSES;
-    /// @notice The number of relevant classes in the family.
+    /// @notice The class count excluding the irrelevant class.
     uint256 public immutable NUM_RELEVANT_CLASSES;
-    /// @notice The base volatility scaled by scaleFactor. Scaled by WAD.
+    /// @notice Base volatility times the scale factor, expressed in WAD.
     int256 public immutable SCALED_SIGMA_BASE;
-    /// @notice Decay factor. Scaled by WAD.
+    /// @notice Decay factor, scaled by WAD.
     int256 public immutable DECAY;
 
-    /// @notice Pre-computed normalized baseline probabilities for each class. Scaled by WAD.
+    /// @notice Baseline probabilities conditional on relevance, scaled by WAD.
     int256[] public normClassProbs;
 
     /*//////////////////////////////////////////////////////////////////////////
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes ContinuousAllocation configuration.
-    /// @dev All parameters are scaled by WAD.
+    /// @notice Stores baseline probabilities conditional on relevance and sets the update size and decay.
     /// @param classProbs The baseline distribution including the irrelevant class at index zero, scaled by 1e18.
-    /// @param sigmaBase The base per-report volatility parameter, scaled by 1e18.
+    /// @param sigmaBase The base per-report volatility, scaled by 1e18.
     /// @param scaleFactor The multiplier applied to base volatility, scaled by 1e18.
-    /// @param decay The fraction of prior state retained per accepted report, scaled by 1e18.
+    /// @param decay The fraction of prior state to retain per accepted report, scaled by 1e18.
     constructor(uint256[] memory classProbs, uint256 sigmaBase, uint256 scaleFactor, uint256 decay) {
         NUM_CLASSES = classProbs.length;
         NUM_RELEVANT_CLASSES = NUM_CLASSES - 1;
@@ -69,7 +67,7 @@ contract ContinuousAllocation is IGroupFn {
         }
 
         require(probSum == WAD, InvalidClassProbsSum());
-        // after checks on probs, remove the irrelevant class prob to get sum used for normalization
+        // Normalize the baseline over relevant classes only.
         probSum -= classProbs[0];
         SCALED_SIGMA_BASE = sigmaBase.mulWad(scaleFactor).toInt256();
 
@@ -95,14 +93,13 @@ contract ContinuousAllocation is IGroupFn {
     {
         require(prediction.length == NUM_CLASSES, InvalidPredictionLength());
 
-        // sum of predictions excluding the irrelevant class = total relevant mass.
-        // predictions are a WAD-scaled distribution, so predSum <= WAD and the scaling below dampens.
+        // For a WAD-scaled distribution, the relevant scores sum to at most WAD.
         uint256 predSum;
         for (uint256 i = 1; i < NUM_CLASSES; i++) {
             predSum += prediction[i];
         }
 
-        // no relevant mass => no directional movement; apply decay only (keeps the group update live)
+        // A report with no relevant scores only applies decay.
         if (predSum == 0) {
             for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
                 oldZSpaceIndices[i] = DECAY.sMulWad(oldZSpaceIndices[i]);
@@ -111,14 +108,10 @@ contract ContinuousAllocation is IGroupFn {
         }
 
         for (uint256 i; i < NUM_RELEVANT_CLASSES; i++) {
-            // normalized prediction = prediction / predSum
             uint256 normPred = prediction[i + 1].divWad(predSum);
-            // delta = scaledSigmaBase * (normalized prediction - normalized baseline) * relevant mass.
-            // scaling by relevant mass dampens mostly-irrelevant predictions instead of moving the
-            // index as hard as a fully-relevant one with the same conditional split.
+            // For the same conditional split, halving the relevant mass halves the directional change.
             int256 delta =
                 SCALED_SIGMA_BASE.sMulWad(normPred.toInt256() - normClassProbs[i]).sMulWad(predSum.toInt256());
-            // z_new = decay * z_old + delta
             oldZSpaceIndices[i] = DECAY.sMulWad(oldZSpaceIndices[i]) + delta;
         }
 

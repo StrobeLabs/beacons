@@ -11,8 +11,7 @@ import { EXP_OVERFLOW, INT_WAD, WAD } from "../../../libraries/Constants.sol";
 import { BaseGroupTransform } from "./base/BaseGroupTransform.sol";
 
 /// @title GMNormalize
-/// @notice A group transform that converts a set of z-space indices into a set of index values where the geometric mean
-/// of the outputs equals 1.
+/// @notice Converts z-space values to indices whose geometric mean equals the index scale, up to rounding.
 contract GMNormalize is BaseGroupTransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -24,7 +23,7 @@ contract GMNormalize is BaseGroupTransform {
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes GMNormalize configuration.
+    /// @notice Sets the target geometric mean of the published indices.
     /// @param indexScale The scale of published group indices.
     constructor(uint256 indexScale) BaseGroupTransform(indexScale) { }
 
@@ -49,7 +48,7 @@ contract GMNormalize is BaseGroupTransform {
         }
         int256 zMean = zSum / n.toInt256();
 
-        // center each value around the mean and track the largest magnitude
+        // Center the inputs before exponentiation.
         int256 maxAbs;
         int256[] memory centered = new int256[](n);
         for (uint256 i = 0; i < n; i++) {
@@ -59,13 +58,11 @@ contract GMNormalize is BaseGroupTransform {
             if (a > maxAbs) maxAbs = a;
         }
 
-        // if dispersion exceeds the exp-safe range, scale ALL centered values down proportionally.
-        // scaling preserves the zero-sum of the centered vector, so the geometric mean of the outputs
-        // stays _INDEX_SCALE; clamping each value independently would break that invariant.
+        // Use one scale factor to bring every exponent into range. Their sum stays zero up to rounding,
+        // so the output indices retain the target geometric mean.
         int256 scale = maxAbs > EXP_OVERFLOW ? EXP_OVERFLOW.sDivWad(maxAbs) : INT_WAD;
 
         for (uint256 i = 0; i < n; i++) {
-            // index = e^(scale * centered)
             indices[i] = centered[i].sMulWad(scale).expWad().toUint256().mulDiv(_INDEX_SCALE, WAD);
         }
 

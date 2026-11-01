@@ -30,7 +30,6 @@ contract BindingIntegrationTest is Test {
         ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
         IdentityBeacon beacon = new IdentityBeacon(verifier, 100);
 
-        // the parent no longer auto-binds; the deployer (this test, the binder) binds explicitly
         assertEq(verifier.authorizedCaller(), address(0));
         verifier.bind(address(beacon));
         assertEq(verifier.authorizedCaller(), address(beacon));
@@ -55,7 +54,6 @@ contract BindingIntegrationTest is Test {
         Bounded transform = new Bounded(100, 200, _WAD);
         StandaloneBeacon beacon = new StandaloneBeacon(verifier, preprocessor, baseFn, transform, 150);
 
-        // the deployer (this test, the binder of both CallerBound children) binds them to the beacon
         verifier.bind(address(beacon));
         baseFn.bind(address(beacon));
         assertEq(verifier.authorizedCaller(), address(beacon));
@@ -90,7 +88,6 @@ contract BindingIntegrationTest is Test {
         int256[] memory initialZs = new int256[](2);
         GroupManager groupManager = new GroupManager(initialIndices, verifier, groupFn, groupTransform);
 
-        // the deployer (this test, the binder of both CallerBound children) binds them to the manager
         verifier.bind(address(groupManager));
         groupFn.bind(address(groupManager));
         assertEq(verifier.authorizedCaller(), address(groupManager));

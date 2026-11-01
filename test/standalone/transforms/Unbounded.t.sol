@@ -32,8 +32,7 @@ contract UnboundedTest is Test {
         initialIndex = bound(initialIndex, MIN_INITIAL_INDEX, MAX_INITIAL_INDEX);
         Unbounded transform = new Unbounded(initialIndex);
 
-        // stay strictly inside the exp-safe range so the round-tripped z does not land marginally
-        // outside it (toIndex now reverts out of range instead of clamping)
+        // Leave room at each endpoint for fixed-point rounding in the inverse transform.
         zSpaceIndex = bound(zSpaceIndex, EXP_UNDERFLOW + 1e18, EXP_OVERFLOW - 1e18);
         uint256 index = transform.toIndex(zSpaceIndex);
         vm.assume(index >= 10_000);
@@ -55,7 +54,7 @@ contract UnboundedTest is Test {
         transform.toZSpace(0);
     }
 
-    /// @dev L-13: out-of-range z reverts (no silent saturation), and the inclusive bounds are accepted.
+    /// @dev Both exponent bounds are valid. Inputs beyond either bound revert.
     function test_toIndex_Reverts_AboveExpOverflow() public {
         Unbounded transform = new Unbounded(WAD);
         vm.expectRevert(Unbounded.ZSpaceOutOfRange.selector);
@@ -74,23 +73,20 @@ contract UnboundedTest is Test {
         transform.toIndex(EXP_UNDERFLOW);
     }
 
-    /// @dev The meaningful z domain is the safe exponentiation range; toIndex reverts outside it.
     function test_zBounds_IsSafeExpRange() public {
         (int256 minZ, int256 maxZ) = new Unbounded(WAD).zBounds();
         assertEq(minZ, EXP_UNDERFLOW);
         assertEq(maxZ, EXP_OVERFLOW);
     }
 
-    /// @dev An initial index whose minimum reachable output rounds to zero is rejected: the transform
-    /// would publish 0 while toZSpace(0) reverts, breaking invertibility.
+    /// @dev A zero minimum index has no logarithmic inverse.
     function test_Constructor_RevertsWhenMinOutputRoundsToZero() public {
         new Unbounded(MIN_INITIAL_INDEX); // boundary accepted
         vm.expectRevert(Unbounded.InvalidInitialIndex.selector);
         new Unbounded(MIN_INITIAL_INDEX - 1);
     }
 
-    /// @dev An initial index whose maximum reachable output exceeds uint128 is rejected: consumers that
-    /// narrow the index (perp accrual casts to uint128) would revert on every action.
+    /// @dev The largest reachable index must fit the uint128 value used by Perp accrual.
     function test_Constructor_RevertsWhenMaxOutputExceedsUint128() public {
         Unbounded transform = new Unbounded(MAX_INITIAL_INDEX); // boundary accepted
         assertLe(transform.toIndex(EXP_OVERFLOW), type(uint128).max, "max reachable output fits uint128");

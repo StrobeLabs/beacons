@@ -11,9 +11,9 @@ import { IVerifier } from "../../interfaces/IVerifier.sol";
 import { MemberBeacon } from "./MemberBeacon.sol";
 
 /// @title GroupManager
-/// @notice See the documentation in {IGroupManager}.
+/// @notice Updates every member beacon from one verified prediction.
 contract GroupManager is IGroupManager {
-    /// @dev Authenticates reports accepted by this parent.
+    /// @dev Verifies each prediction before the manager updates the members.
     IVerifier private immutable _VERIFIER;
     /// @dev Updates the group latent vector from verified class scores.
     IGroupFn private immutable _GROUP_FN;
@@ -24,7 +24,7 @@ contract GroupManager is IGroupManager {
 
     /// @dev Member feeds deployed and updated by this manager.
     IMemberBeacon[] private _memberBeacons;
-    /// @dev The last published member-index vector.
+    /// @dev The indices from the most recent group update, or the initial indices at deployment.
     uint256[] private _indices;
     /// @dev The stored member latent vector, scaled by 1e18.
     int256[] private _zSpaceIndices;
@@ -33,9 +33,9 @@ contract GroupManager is IGroupManager {
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes GroupManager configuration.
+    /// @notice Deploys a member beacon for each initial index.
     /// @param initialIndices The creator-supplied member indices, using the group transform's index scale.
-    /// @param verifier_ The verifier that authenticates measurements for this beacon.
+    /// @param verifier_ The verifier that authenticates measurements for this group.
     /// @param groupFn_ The group function that updates latent state from class predictions.
     /// @param groupTransform_ The transform that maps the latent vector to member indices.
     constructor(
@@ -57,8 +57,7 @@ contract GroupManager is IGroupManager {
         for (uint256 i = 0; i < _BEACON_COUNT; i++) {
             _memberBeacons[i] = new MemberBeacon(this, initialIndices[i]);
         }
-        // the verifier and group function are CallerBound; the deployer (their binder) must bind them to
-        // this manager after construction before update() can be called.
+        // Before the first update, each caller-bound component's binder must bind it to this manager.
     }
 
     /*//////////////////////////////////////////////////////////////////////////

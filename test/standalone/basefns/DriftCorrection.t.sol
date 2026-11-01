@@ -6,9 +6,8 @@ import { DGBM } from "../../../src/core/standalone/basefns/DGBM.sol";
 import { HALF_WAD, WAD } from "../../../src/libraries/Constants.sol";
 import { Test } from "forge-std/Test.sol";
 
-/// @notice The per-update price-neutral (Itô) correction c_t exposed by DGBM/CGBM. c_t = ln E[e^dz | F_{t-1}]
-/// is F_{t-1}-measurable (depends only on the pre-observation snapshot, not the observed direction)
-/// and strictly positive on a signal (Jensen). CGBM returns 0 on a no-signal sample.
+/// @notice Checks that the correction uses the state before the observation. CGBM resets it to zero on a
+/// no-signal report.
 contract DriftCorrectionTest is Test {
     function _dgbm() internal returns (DGBM d) {
         d = new DGBM(0.1e18, WAD, WAD, HALF_WAD, address(this));
@@ -30,8 +29,7 @@ contract DriftCorrectionTest is Test {
     }
 
     function test_DGBM_DriftCorrection_NearMemorylessDecayDoesNotRevert() public {
-        // A near-memoryless decay rounds both post-decay masses to zero (n == 0 in the correction). The update
-        // is then a no-op; the correction must be zero rather than reverting on a divide-by-zero prior.
+        // A decay of one wei rounds both prior counts to zero. Both outcomes then have zero return.
         DGBM d = new DGBM(0.1e18, WAD, 1, HALF_WAD, address(this));
         d.bind(address(this));
         assertEq(d.zDelta(WAD), int256(0), "no directional history -> zero update");
@@ -42,7 +40,7 @@ contract DriftCorrectionTest is Test {
         CGBM c = _cgbm();
         c.zDelta(WAD); // full-confidence signal
         assertGt(c.driftCorrection(), 0, "signal: c_t > 0");
-        c.zDelta(HALF_WAD); // neutral prediction -> no-signal sample
+        c.zDelta(HALF_WAD);
         assertEq(c.driftCorrection(), 0, "no-signal: c_t == 0");
     }
 

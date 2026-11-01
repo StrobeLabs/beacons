@@ -5,9 +5,8 @@ import { DGBM } from "../../../src/core/standalone/basefns/DGBM.sol";
 import { WAD } from "../../../src/libraries/Constants.sol";
 import { Test } from "forge-std/Test.sol";
 
-/// @notice L-02: DGBM must reject derived-value configurations that silently produce zero-movement
-/// updates (zero decay clears prior counts; dust sigmaBase * scalingFactor rounds SCALED_SIGMA_BASE
-/// to zero).
+/// @notice Checks that the constructor rejects parameters that would leave the index unchanged on every
+/// report.
 contract DGBMTest is Test {
     function test_Constructor_RevertsOnZeroDecay() public {
         vm.expectRevert(DGBM.InvalidDecay.selector);

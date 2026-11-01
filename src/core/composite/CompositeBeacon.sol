@@ -9,7 +9,7 @@ import { ITwAvg } from "../../interfaces/ITwAvg.sol";
 import { TwAvg } from "../../libraries/TwAvg.sol";
 
 /// @title CompositeBeacon
-/// @notice See the documentation in {ICompositeBeacon}.
+/// @notice Combines live constituent indices and records keeper samples for the time-weighted average.
 contract CompositeBeacon is ICompositeBeacon {
     using TwAvg for TwAvg.State;
 
@@ -20,7 +20,7 @@ contract CompositeBeacon is ICompositeBeacon {
     /// @dev The only address permitted to sample the basket for its time-weighted average.
     address private immutable _KEEPER;
 
-    /// @dev Constituent feeds read by live basket composition.
+    /// @dev Constituents that supply the current basket indices.
     IBeacon[] private _referenceBeacons;
     /// @dev The last keeper-sampled basket value used for time-weighted history.
     uint256 private _lastIndex;
@@ -31,7 +31,7 @@ contract CompositeBeacon is ICompositeBeacon {
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes CompositeBeacon configuration.
+    /// @notice Sets the constituents, composer, and keeper, then samples the initial basket value.
     /// @param referenceBeacons_ The constituent beacons read by the live basket.
     /// @param composer_ The composer that combines constituent indices.
     /// @param keeper_ The address authorized to sample the basket for its time-weighted average.
@@ -43,7 +43,7 @@ contract CompositeBeacon is ICompositeBeacon {
         _COMPOSER = composer_;
         _KEEPER = keeper_;
 
-        // perform an index read to ensure no circular dependencies, and seed the last sampled value
+        // The initial sample requires a successful read of every constituent and the composer.
         (_lastIndex,) = index();
 
         _twAvgState.initialize(uint32(block.timestamp));
@@ -91,7 +91,7 @@ contract CompositeBeacon is ICompositeBeacon {
     function update() external override {
         require(msg.sender == _KEEPER, UnauthorizedUpdate());
 
-        // record the previously sampled index over the elapsed interval, then sample the current value
+        // The previous sample applies to the entire interval that just ended.
         _twAvgState.write(uint32(block.timestamp), _lastIndex);
         (_lastIndex,) = index();
 

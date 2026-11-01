@@ -4,13 +4,13 @@ pragma solidity 0.8.30;
 import { IVerifier } from "./IVerifier.sol";
 
 /// @title IProofUpdatable
-/// @notice Interface for contracts whose state can be updated based on a verifiable proof and inputs pair.
+/// @notice Accepts state updates backed by a proof.
 interface IProofUpdatable {
-    /// @notice Updates the implementation's state based on a proof and inputs pair.
-    /// @dev The verifier determines the proof and input encoding. If any subsequent processing reverts, all verifier
-    /// state changes revert too. With a sequential verifier, rejected reports must be corrected at the same nonce.
+    /// @notice Updates state using the measurements the verifier returns.
+    /// @dev The verifier defines both encodings. If the update reverts, changes to the verifier revert with it.
+    /// With a sequential verifier, submit a corrected report at the same nonce.
     /// @param proof The proof of valid inputs.
-    /// @param inputs The corresponding inputs, usually containing data to help calculate new state.
+    /// @param inputs The encoded inputs the proof authenticates.
     function update(bytes calldata proof, bytes calldata inputs) external;
 
     /// @notice Returns the implementation's verifier.

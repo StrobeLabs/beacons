@@ -5,9 +5,6 @@ import { CallerBound } from "../src/core/base/CallerBound.sol";
 import { ICallerBound } from "../src/interfaces/ICallerBound.sol";
 import { Test } from "forge-std/Test.sol";
 
-/// @notice M04: bind() is restricted to the immutable binder by msg.sender. Unlike a tx.origin gate,
-/// this rejects an intermediary contract even when the binder originated the transaction, so a phished
-/// deployer transaction cannot let a third party bind a not-yet-composed component to an attacker.
 contract CallerBoundTest is Test {
     address internal binder = makeAddr("binder");
     address internal attacker = makeAddr("attacker");
@@ -40,14 +37,11 @@ contract CallerBoundTest is Test {
         m.bind(attacker);
     }
 
-    /// @dev The core of the fix: an intermediary contract cannot bind even when the call originates
-    /// from the binder's transaction (tx.origin == binder). A tx.origin gate would have allowed this.
     function test_Bind_RevertsForIntermediaryEvenWhenBinderIsTxOrigin() public {
         MockCallerBound m = new MockCallerBound(binder);
         BindIntermediary intermediary = new BindIntermediary();
 
-        // msg.sender AND tx.origin are the binder for the call into the intermediary; inside it, the
-        // call to bind() has msg.sender == intermediary != binder, so it is rejected.
+        // The binder starts the transaction, but the intermediary calls bind().
         vm.prank(binder, binder);
         vm.expectRevert(ICallerBound.UnauthorizedBinder.selector);
         intermediary.attemptBind(m, attacker);
@@ -83,11 +77,10 @@ contract CallerBoundTest is Test {
         m.protectedCall();
 
         vm.prank(parent);
-        m.protectedCall(); // authorized caller succeeds
+        m.protectedCall();
     }
 }
 
-/// @dev Minimal concrete CallerBound to exercise the base directly, decoupled from any component.
 contract MockCallerBound is CallerBound {
     constructor(address binder_) CallerBound(binder_) { }
 
@@ -96,8 +89,6 @@ contract MockCallerBound is CallerBound {
     }
 }
 
-/// @dev Calls bind() so the component sees msg.sender == this contract, modelling a phished deployer
-/// routing through a malicious intermediary.
 contract BindIntermediary {
     function attemptBind(ICallerBound component, address caller) external {
         component.bind(caller);

@@ -9,16 +9,15 @@ import { IECDSAVerifier } from "../../interfaces/IECDSAVerifier.sol";
 import { CallerBound } from "../../core/base/CallerBound.sol";
 
 /// @title ECDSAVerifier
-/// @notice See the documentation in {IECDSAVerifier}.
+/// @notice Verifies signed measurements for the bound caller.
 contract ECDSAVerifier is CallerBound, EIP712, IECDSAVerifier {
-    /// @notice Thrown when the recovered signer does not match the designated signer.
+    /// @notice The signature recovers to an address other than SIGNER.
     error InvalidSigner();
 
-    /// @notice Thrown when the signed nonce is not exactly the last accepted nonce + 1.
+    /// @notice The signed nonce differs from lastNonce + 1.
     error InvalidNonce();
 
     /// @inheritdoc IECDSAVerifier
-    /// @dev Canonical EIP-712 encodeType (no spaces) so standard `eth_signTypedData` tooling matches.
     bytes32 public constant override MEASUREMENT_TYPEHASH =
         keccak256("Measurement(uint256[] measurement,uint256 nonce)");
 
@@ -26,18 +25,13 @@ contract ECDSAVerifier is CallerBound, EIP712, IECDSAVerifier {
     address public immutable override SIGNER;
 
     /// @inheritdoc IECDSAVerifier
-    /// @dev Nonces must be exactly sequential (lastNonce + 1), giving
-    /// single-use, strict ordering, and gap-free path integrity for the path-dependent beacons
-    /// this verifier feeds. Nonces are 1-based. Requiring +1 (rather than any strictly greater
-    /// nonce) also avoids a far-future nonce permanently bricking updates.
     uint256 public override lastNonce;
 
     /*//////////////////////////////////////////////////////////////////////////
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes ECDSAVerifier configuration.
-    /// @dev `binder` is the only address allowed to call bind().
+    /// @notice Sets the signer and the address that can bind the verifier.
     /// @param signer The immutable address authorized to sign measurements.
     /// @param binder The address permitted to bind this component to its parent.
     constructor(address signer, address binder) CallerBound(binder) {
@@ -62,12 +56,10 @@ contract ECDSAVerifier is CallerBound, EIP712, IECDSAVerifier {
         uint256 nonce;
         (measurement, nonce) = abi.decode(inputs, (uint256[], uint256));
 
-        // this will revert if the signature is invalid
         address recoveredSigner = ECDSA.recoverCalldata(_digest(measurement, nonce), proof);
         require(recoveredSigner == SIGNER, InvalidSigner());
 
-        // require the next sequential nonce: gives single-use + strict ordering with no gaps, and a
-        // far-future nonce cannot be jumped to (which would otherwise brick all future updates)
+        // Skipping a report would change the sequence of inputs to the beacon.
         require(nonce == lastNonce + 1, InvalidNonce());
         lastNonce = nonce;
     }
@@ -92,8 +84,7 @@ contract ECDSAVerifier is CallerBound, EIP712, IECDSAVerifier {
         version = "1";
     }
 
-    /// @dev Computes the EIP-712 digest, hashing the `uint256[] measurement` field per EIP-712 array
-    /// rules (keccak256 of the tightly packed elements) so standard signing tooling matches.
+    /// @dev EIP-712 encodes a uint256 array field as the hash of its concatenated 32-byte elements.
     function _digest(uint256[] memory measurement, uint256 nonce) private view returns (bytes32) {
         bytes32 structHash =
             keccak256(abi.encode(MEASUREMENT_TYPEHASH, keccak256(abi.encodePacked(measurement)), nonce));

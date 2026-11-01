@@ -4,13 +4,11 @@ pragma solidity 0.8.30;
 import { ICallerBound } from "../../interfaces/ICallerBound.sol";
 
 /// @title CallerBound
-/// @notice Shared binding logic for mutable implementation components that must only be called by a parent core.
+/// @notice Restricts a component's protected calls to one parent contract.
 abstract contract CallerBound is ICallerBound {
     /// @inheritdoc ICallerBound
-    /// @dev The only address permitted to call bind(): the deployer, or a factory that creates and
-    /// binds the component within the same transaction. Gating bind() on msg.sender (not
-    /// tx.origin) stops a phished deployer transaction from letting an intermediary contract bind
-    /// the component to an attacker, and stops a third party from front-running the binding.
+    /// @dev Only this address can bind the parent. Set it to the deployer or the factory that will call bind().
+    /// Other accounts cannot bind first. A contract called by the binder cannot bind on its behalf.
     address public immutable override binder;
 
     /// @inheritdoc ICallerBound
@@ -20,7 +18,7 @@ abstract contract CallerBound is ICallerBound {
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes CallerBound configuration.
+    /// @notice Sets the address that can bind the parent.
     /// @param binder_ The address permitted to bind this component to its parent.
     constructor(address binder_) {
         require(binder_ != address(0), InvalidBinder());
@@ -39,7 +37,7 @@ abstract contract CallerBound is ICallerBound {
         authorizedCaller = caller;
     }
 
-    /// @dev Reverts unless the caller has been bound to this component.
+    /// @dev Reverts unless the bound address made this call.
     function _checkAuthorizedCaller() internal view {
         require(msg.sender == authorizedCaller, UnauthorizedCaller());
     }

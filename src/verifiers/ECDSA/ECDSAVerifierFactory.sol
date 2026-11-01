@@ -4,12 +4,12 @@ pragma solidity 0.8.30;
 import { ECDSAVerifier } from "./ECDSAVerifier.sol";
 
 /// @title ECDSAVerifierFactory
-/// @notice A factory for creating ECDSAVerifier instances.
+/// @notice Deploys ECDSA verifiers.
 contract ECDSAVerifierFactory {
-    /// @notice Creates a new ECDSAVerifier instance, bindable by the caller.
-    /// @param signer The address of the signer.
-    /// @return ecdsaVerifier The newly created ECDSAVerifier instance.
-    /// @dev The caller (msg.sender) becomes the verifier's binder and must bind it to its parent.
+    /// @notice Deploys an ECDSAVerifier with the caller as its binder.
+    /// @param signer The address authorized to sign measurements.
+    /// @return ecdsaVerifier The new verifier.
+    /// @dev The caller must bind the verifier to its parent before the parent can verify a report.
     function createVerifier(address signer) external returns (ECDSAVerifier) {
         return new ECDSAVerifier(signer, msg.sender);
     }

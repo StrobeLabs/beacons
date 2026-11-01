@@ -6,22 +6,22 @@ import { IPreprocessor } from "../../../../interfaces/IPreprocessor.sol";
 import { WAD } from "../../../../libraries/Constants.sol";
 
 /// @title BasePreprocessor
-/// @notice A base preprocessor that contains common information for preprocessors.
+/// @notice Stores the input scale and expected array length for preprocessors.
 abstract contract BasePreprocessor is IPreprocessor {
     uint256 internal constant _MAX_MEASUREMENT_SCALE = type(uint256).max / WAD;
     uint256 internal constant _MAX_MEASUREMENT = type(uint256).max / WAD;
     /// @dev The raw measurement value corresponding to one.
     uint256 internal immutable _MEASUREMENT_SCALE;
-    /// @dev The expected measurement length; zero permits variable lengths.
+    /// @dev Expected input length. Zero allows variable lengths.
     uint256 internal immutable _MEASUREMENT_LENGTH;
 
     /*//////////////////////////////////////////////////////////////////////////
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes BasePreprocessor configuration.
+    /// @notice Sets the input scale and expected length.
     /// @param measurementScale_ The measurement value representing one before WAD normalization.
-    /// @param measurementLength_ The expected array length; zero denotes a variable length.
+    /// @param measurementLength_ Expected array length, or zero for variable lengths.
     constructor(uint256 measurementScale_, uint256 measurementLength_) {
         require(measurementScale_ != 0 && measurementScale_ <= type(uint256).max / WAD, InvalidMeasurementScale());
         _MEASUREMENT_SCALE = measurementScale_;

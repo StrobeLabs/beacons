@@ -8,15 +8,13 @@ import { IPreprocessor } from "../../../interfaces/IPreprocessor.sol";
 import { BasePreprocessor } from "./base/BasePreprocessor.sol";
 
 /// @title Identity
-/// @notice A preprocessor that returns the measurement scaled by WAD.
-/// @dev The measurement array should be of length 1 where:
-/// measurement[0] = measurement scaled by `_MEASUREMENT_SCALE`
+/// @notice Converts one measurement from its input scale to WAD.
 contract Identity is BasePreprocessor {
     /*//////////////////////////////////////////////////////////////////////////
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes Identity configuration.
+    /// @notice Sets the input scale.
     /// @param measurementScale The measurement value representing one before WAD normalization.
     constructor(uint256 measurementScale) BasePreprocessor(measurementScale, 1) { }
 

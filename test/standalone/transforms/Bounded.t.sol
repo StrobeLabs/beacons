@@ -13,8 +13,7 @@ contract BoundedTest is Test {
     using SafeCastLib for *;
 
     uint256 public immutable LARGEST_MAX_INDEX = type(uint256).max / WAD;
-    // Largest maxIndex whose reachable output still fits uint128: the reachable maximum is strictly below
-    // maxIndex, so maxIndex == type(uint128).max always passes the constructor's reachable-output guard.
+    // Setting maxIndex to the uint128 limit keeps the entire sigmoid below that limit.
     uint256 public constant LARGEST_REACHABLE_MAX_INDEX = uint256(type(uint128).max);
     uint256 public immutable LARGEST_STEEPNESS = type(int256).max.toUint256();
     uint256 public constant MAX_ROUNDTRIP_MAX_INDEX = 1e38;
@@ -86,13 +85,11 @@ contract BoundedTest is Test {
         transform.toZSpace(useMax ? maxIndex : minIndex);
     }
 
-    /// @dev A config whose reachable maximum over the safe z domain exceeds uint128 is rejected: perp
-    /// accrual narrows the beacon index to uint128, so otherwise a single neutral update could snap
-    /// the published index past the cast and brick every market action.
+    /// @dev Perp accrual casts each index to uint128. The constructor must reject ranges that can exceed it.
     function testFuzz_ReachableIndexOutOfRange(uint256 minIndex, uint256 maxIndex, uint256 steepness) public {
         minIndex = bound(minIndex, 0, LARGEST_REACHABLE_MAX_INDEX);
-        // range >= 4 * uint128.max forces reachableMax = minIndex + range * sigmoid(EXP_OVERFLOW) above
-        // uint128 (sigmoid(EXP_OVERFLOW) ~ 1 - 2e-9), independent of minIndex and steepness.
+        // At EXP_OVERFLOW the sigmoid is approximately 1 - 2e-9, so this range reaches above uint128 for any
+        // steepness.
         maxIndex = bound(maxIndex, minIndex + 4 * LARGEST_REACHABLE_MAX_INDEX, LARGEST_MAX_INDEX);
         steepness = bound(steepness, 1, LARGEST_STEEPNESS);
 
@@ -100,11 +97,10 @@ contract BoundedTest is Test {
         new Bounded(minIndex, maxIndex, steepness);
     }
 
-    /// @dev The reachable maximum is strictly below maxIndex, so maxIndex == uint128.max is accepted and
-    /// every reachable output (toIndex saturates at EXP_OVERFLOW) fits uint128.
+    /// @dev With maxIndex at the uint128 limit, the transform accepts the range and its maximum output fits.
     function test_ReachableIndex_AcceptsAtUint128Boundary() public {
         Bounded transform = new Bounded(0, LARGEST_REACHABLE_MAX_INDEX, WAD);
-        // 1e36 * WAD saturates the clamp at EXP_OVERFLOW, so toIndex returns the reachable maximum.
+        // This input reaches the sigmoid limit.
         assertLe(transform.toIndex(1e36), LARGEST_REACHABLE_MAX_INDEX, "reachable max fits uint128");
     }
 
@@ -134,7 +130,7 @@ contract BoundedTest is Test {
         new Bounded(minIndex, maxIndex, 0);
     }
 
-    /// @dev The meaningful z domain is the sigmoid's saturation edge, scaling inversely with steepness.
+    /// @dev Doubling steepness halves the z range before the sigmoid saturates.
     function test_zBounds_ScalesInverselyWithSteepness() public {
         (int256 minZ, int256 maxZ) = new Bounded(0, 100e18, WAD).zBounds();
         assertEq(minZ, EXP_UNDERFLOW);

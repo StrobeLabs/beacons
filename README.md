@@ -1,41 +1,40 @@
 # Beacons
 
-## Usage
+Beacons publish an index and its update timestamp. Each beacon also exposes a time-weighted average of the index it
+tracks.
 
-Ensure [just is installed](https://just.systems/man/en/packages.html).
+## Set up
 
-#### Setup
+Install [just](https://just.systems/man/en/packages.html) and Bun 1.4.2. Run these commands from the repository root to
+install Foundry if needed, fetch the Solidity dependencies, and install the development tools.
 
 ```sh
 just
 bun install --frozen-lockfile
 ```
 
-#### Deploy
+## Build and test
 
-1. Copy `.env.example` to `.env` and fill in the RPC URLs and `ETHERSCAN_API_KEY`.
+Run `forge build` to compile the contracts and `forge test` to run the tests. Run `just full-check` to check Solidity
+with Solhint and Forge, and other project files with Prettier. Use `just full-write` to apply fixes. The pre-commit hook
+formats staged files and applies Solidity lint fixes.
 
-2. Ensure a wallet is imported. This is the account that will deploy the contract.
+## Deploy
+
+Copy `.env.example` to `.env` and set the RPC URL for your chain. Set `ETHERSCAN_API_KEY` if you use `--verify`. Import
+the deployer into the Cast keystore under the name `devKey`.
 
 ```sh
 cast wallet import devKey --interactive
 ```
 
-3. Find the name of the contract you wish to deploy, and prepare constructor arguments if there are any.
-
-Supported chains: `base`, `base-sepolia`, `arbitrum`, `arbitrum-sepolia`
+Choose `base`, `base-sepolia`, `arbitrum`, or `arbitrum-sepolia`. Pass the contract name, chain, and constructor
+arguments to `just deploy`. This command broadcasts the deployment. To deploy the registry on Base Sepolia, set
+`OWNER_ADDRESS` to the initial registry owner's address and run the command below.
 
 ```sh
-just deploy <contract-name> <chain> [constructor-args...]
-
-# Example:
-just deploy BeaconRegistry base 0x123...
+just deploy BeaconRegistry base-sepolia "$OWNER_ADDRESS"
 ```
 
-This will output graphs in `tools/beacon-grapher/output`.
-
-#### Building, Testing, Formatting etc.
-
-Use `forge build` and `forge test` for compilation and tests. `just full-check` runs Solidity linting, Solidity
-formatting, and Prettier checks; `just full-write` applies their fixes. The pre-commit hook runs the same formatters and
-Solidity lint fixes on staged files.
+Use `just deploy factories <chain>` to deploy the factories listed in `script/DeployFactories.s.sol`. To deploy a
+bundled factory such as `IdentityFactory`, pass its contract name to `just deploy`.

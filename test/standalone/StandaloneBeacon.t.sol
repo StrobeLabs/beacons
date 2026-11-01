@@ -43,10 +43,8 @@ contract StandaloneBeaconTest is Test {
         assertEq(updatedAt, t0 + 1 days);
     }
 
-    /// @dev A sequence of individually valid reports must not push the stored z outside the transform's
-    /// domain: pre-clamp, the third update reverts Unbounded.toIndex, and because the revert rolls
-    /// back the verifier nonce the feed freezes at a stale price forever. Post-clamp the update
-    /// saturates at the domain edge and the first opposite report immediately moves the index.
+    /// @dev Two positive updates would take z past the exponent limit. The beacon caps z there and applies
+    /// the next negative update from that limit.
     function test_UnboundedFeed_SurvivesExtremeAccumulation() public {
         MockBaseFn baseFn = new MockBaseFn(15e18);
         Unbounded transform = new Unbounded(WAD);
@@ -54,7 +52,7 @@ contract StandaloneBeaconTest is Test {
             new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, WAD);
 
         beacon.update("", abi.encode(_singleValueArray(0))); // z = 15e18
-        beacon.update("", abi.encode(_singleValueArray(0))); // pre-fix: z = 30e18 -> toIndex reverts, feed bricked
+        beacon.update("", abi.encode(_singleValueArray(0))); // The second update caps z at 20e18.
         assertEq(_index(beacon), transform.toIndex(EXP_OVERFLOW), "index saturates at the domain edge");
 
         baseFn.setDelta(-5e18);
@@ -62,9 +60,8 @@ contract StandaloneBeaconTest is Test {
         assertLt(_index(beacon), transform.toIndex(EXP_OVERFLOW), "first opposite report moves the index");
     }
 
-    /// @dev Once the published price saturates near a bound, further same-direction reports must not build
-    /// invisible latent movement: after saturation, a single opposite report must move the published
-    /// index away from the boundary. Pre-clamp the hidden z had to be unwound first.
+    /// @dev The first negative report after repeated positive reports must move the index below the sigmoid
+    /// limit.
     function test_BoundedReversal_RespondsImmediatelyAfterSaturation() public {
         MockBaseFn baseFn = new MockBaseFn(15e18);
         Bounded transform = new Bounded(0, 100e18, WAD); // zBounds = +-20e18
@@ -72,25 +69,22 @@ contract StandaloneBeaconTest is Test {
             new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, 50e18);
 
         for (uint256 i = 0; i < 3; i++) {
-            beacon.update("", abi.encode(_singleValueArray(0))); // pre-fix: z = 45e18; post-fix: clamped to 20e18
+            beacon.update("", abi.encode(_singleValueArray(0)));
         }
         uint256 saturated = _index(beacon);
         assertEq(saturated, transform.toIndex(20e18), "published index saturates at the sigmoid edge");
 
         baseFn.setDelta(-15e18);
-        beacon.update("", abi.encode(_singleValueArray(0))); // post-fix: z = 5e18 -> sigmoid(5) ~ 0.9933
+        beacon.update("", abi.encode(_singleValueArray(0))); // At z = 5e18 the sigmoid is about 0.9933.
         assertLt(_index(beacon), 99.5e18, "one opposite report must pull the index off the boundary");
     }
 
-    /// @dev The constructor seed must be clamped too: Bounded.toZSpace of a valid near-edge index can
-    /// return z outside zBounds, recreating hidden latent state at bootstrap that the first
-    /// opposite report would otherwise have to unwind before the published price responds.
+    /// @dev A near-boundary seed can map above maxZ. The first negative report must start at maxZ.
     function test_BoundedNearEdgeSeed_RespondsToFirstOppositeReport() public {
         MockBaseFn baseFn = new MockBaseFn(-5e18);
         Bounded transform = new Bounded(0, 100e18, WAD); // zBounds = +-20e18
-        // raw toZSpace(seed) ~ 26.99e18, outside zBounds; the clamp caps the stored seed at 20e18.
-        // Unclamped, the first -5e18 report only reaches 21.99e18 (re-clamped to the boundary), so the
-        // published index would not move at all.
+        // The seed maps to about 26.99e18 in z. Starting at the 20e18 cap lets the first report reduce z to
+        // 15e18.
         uint256 seed = 99_999_999_999_810_000_000;
         StandaloneBeacon beacon =
             new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, seed);
@@ -99,19 +93,14 @@ contract StandaloneBeaconTest is Test {
         assertLt(_index(beacon), transform.toIndex(20e18), "first opposite report moves off the boundary");
     }
 
-    /// @dev Regression: a neutral update must never snap the published index past uint128 (perp accrual
-    /// narrows the beacon index to uint128). A wide Bounded range whose reachable maximum exceeds
-    /// uint128 is now rejected at construction, so the bricking config below cannot be built...
+    /// @dev Perp accrual requires each reachable index to fit uint128.
     function test_BoundedReachableMax_RejectedAtConstruction() public {
-        // maxIndex = 2e56 is constructor-valid under MaxIndexTooLarge (< type(uint256).max / WAD) but its
-        // reachable maximum is ~2e56, far above uint128.max. Pre-fix, a beacon seeded below the reachable
-        // floor snapped to ~4e47 on the first neutral update and bricked every uint128-narrowing consumer.
+        // 2e56 passes the maxIndex arithmetic bound, but the sigmoid can return almost 2e56.
         vm.expectRevert(Bounded.ReachableIndexOutOfRange.selector);
         new Bounded(0, 2e56, WAD);
     }
 
-    /// @dev ...and for the largest reachable-safe range, a neutral update keeps the published index within
-    /// uint128, so index().toUint128() (the perp-accrual narrowing) never reverts.
+    /// @dev With maxIndex set to the uint128 limit, Perp can still cast the index after a neutral update.
     function test_BoundedNeutralUpdate_StaysWithinUint128() public {
         Bounded transform = new Bounded(0, uint256(type(uint128).max), WAD);
         uint256 initialIndex = 2e38; // < uint128.max and a valid toZSpace input
@@ -123,11 +112,10 @@ contract StandaloneBeaconTest is Test {
 
         uint256 index = _index(beacon);
         assertLe(index, uint256(type(uint128).max), "reachable output fits uint128");
-        SafeCastLib.toUint128(index); // mirrors perp accrual's narrowing; must not revert
+        SafeCastLib.toUint128(index); // Perp accrual uses the same cast.
     }
 
-    /// @dev The unbounded pairing (correctsDrift == true) must subtract the base function's per-update
-    /// driftCorrection before accumulating z, so the exponentiated index is a martingale.
+    /// @dev Unbounded applies the correction for this update before converting z to the published index.
     function test_Unbounded_SubtractsDriftCorrection() public {
         MockBaseFn baseFn = new MockBaseFn(5e18);
         baseFn.setDriftCorrection(2e18);
@@ -141,8 +129,8 @@ contract StandaloneBeaconTest is Test {
         assertEq(_index(beacon), transform.toIndex(3e18), "unbounded index must reflect the corrected z");
     }
 
-    /// @dev The bounded pairing (correctsDrift == false) keeps the raw increment; its sigmoid curvature is
-    /// the intended mean-reversion, so the driftCorrection is ignored.
+    /// @dev Bounded converts the raw z increment to an index even when the base function supplies a
+    /// correction.
     function test_Bounded_KeepsRawIncrement() public {
         MockBaseFn baseFn = new MockBaseFn(5e18);
         baseFn.setDriftCorrection(2e18);

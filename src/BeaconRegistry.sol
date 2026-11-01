@@ -7,9 +7,9 @@ import { IBeacon } from "./interfaces/IBeacon.sol";
 import { IBeaconRegistry } from "./interfaces/IBeaconRegistry.sol";
 
 /// @title BeaconRegistry
-/// @notice See the documentation in {IBeaconRegistry}.
-/// @dev CONFIGURATION SAFETY: constructors and factories enforce only local type/nonzero checks, not a full
-/// economically-safe parameter envelope, so the registrar must independently vet a beacon's config.
+/// @notice Lists the beacons the owner recommends.
+/// @dev The owner must review each beacon's economic parameters before listing it. Individual component checks
+/// do not establish that the combined configuration is safe.
 contract BeaconRegistry is IBeaconRegistry, Ownable {
     /// @inheritdoc IBeaconRegistry
     mapping(IBeacon beacon => bool registered) public override beacons;
@@ -18,7 +18,7 @@ contract BeaconRegistry is IBeaconRegistry, Ownable {
                                    CONSTRUCTOR
     //////////////////////////////////////////////////////////////////////////*/
 
-    /// @notice Initializes BeaconRegistry configuration.
+    /// @notice Sets the registry's initial owner.
     /// @param owner The initial owner allowed to register and unregister beacons.
     constructor(address owner) {
         _initializeOwner(owner);
@@ -36,9 +36,7 @@ contract BeaconRegistry is IBeaconRegistry, Ownable {
     }
 
     /// @inheritdoc IBeaconRegistry
-    /// @dev The `index()` call is only for event metadata and must never block de-registration: a hostile or
-    /// broken beacon whose read reverts would otherwise roll back the whole call and keep itself registered
-    /// forever. Read it defensively and fall back to 0 when it reverts.
+    /// @dev If the beacon reverts on the index read, emit zero as the index and complete the removal.
     function unregisterBeacon(IBeacon beacon) external override onlyOwner {
         beacons[beacon] = false;
 

@@ -5,8 +5,7 @@ import { WeightedSum } from "../../../src/core/composite/composers/WeightedSum.s
 import { WAD } from "../../../src/libraries/Constants.sol";
 import { Test } from "forge-std/Test.sol";
 
-/// @notice L-10: compose() must accumulate the unscaled numerator and divide once, bounding rounding
-/// error to <= 1 wei (the old per-term mulWad truncated each iteration, accumulating up to N-1 wei).
+/// @notice The weighted sum rounds down once after adding all products.
 contract WeightedSumTest is Test {
     function test_Compose_DividesOnceMatchingExactNumerator() public {
         uint256 n = 5;
@@ -14,8 +13,7 @@ contract WeightedSumTest is Test {
         uint256[] memory indices = new uint256[](n);
         uint256 exactNumerator;
         for (uint256 i = 0; i < n; i++) {
-            // (WAD-1)*(WAD+1) = WAD^2 - 1, whose remainder mod WAD is WAD-1, so per-term mulWad would
-            // truncate ~1 wei per term => the old loop would be (n-1)=4 wei below the exact result.
+            // Each product leaves a remainder of WAD - 1. Rounding each of the five terms would lose four units.
             weights[i] = WAD - 1;
             indices[i] = WAD + 1;
             exactNumerator += weights[i] * indices[i];

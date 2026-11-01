@@ -19,7 +19,7 @@ contract CompositeBeaconTest is Test {
     IComposer internal composer;
 
     function setUp() public {
-        // two reference beacons composed with equal WAD weights => index is their sum
+        // Each weight is 1e18, so the basket index is the sum of the two indices.
         referenceBeacons.push(new MockBeacon(100));
         referenceBeacons.push(new MockBeacon(250));
 
@@ -51,8 +51,7 @@ contract CompositeBeaconTest is Test {
     }
 
     function test_Index_UsesOldestConstituentUpdate() public {
-        // Pin t0 before deploy: via-IR would otherwise fold `t0 = block.timestamp` into the
-        // timestamp opcode, so later asserts would read the post-warp clock.
+        // Use a literal timestamp. The IR optimizer can defer a block.timestamp read until after vm.warp.
         uint256 t0 = 1_000_000;
         vm.warp(t0);
         MockMutableBeacon a = new MockMutableBeacon(100);
@@ -68,15 +67,15 @@ contract CompositeBeaconTest is Test {
 
         uint256 t1 = t0 + 1 hours;
         vm.warp(t1);
-        a.setIndex(150); // b is still at t0
+        a.setIndex(150);
 
         (index, updatedAt) = beacon.index();
-        assertEq(index, 400); // live composition still uses the new 150
-        assertEq(updatedAt, t0); // oldest leg (b) ages the basket
+        assertEq(index, 400);
+        assertEq(updatedAt, t0); // b last updated at t0.
 
         uint256 t2 = t0 + 2 hours;
         vm.warp(t2);
-        b.setIndex(250); // b catches up; a is now the older update (t1)
+        b.setIndex(250); // a now has the oldest timestamp, t1.
 
         (index, updatedAt) = beacon.index();
         assertEq(index, 400);
@@ -104,11 +103,11 @@ contract CompositeBeaconTest is Test {
         uint256 t1 = t0 + 1 hours;
         vm.warp(t1);
         a.setIndex(200);
-        b.setIndex(200); // c stays at t0 / 100
+        b.setIndex(200);
 
         (uint256 index, uint256 updatedAt) = beacon.index();
         assertEq(index, 500); // 200 + 200 + 100
-        assertEq(updatedAt, t0); // stale c ages the ETF-style basket
+        assertEq(updatedAt, t0); // c last updated at t0.
     }
 
     function test_Update_RevertsWhenCallerIsNotKeeper() public {
@@ -133,8 +132,7 @@ contract CompositeBeaconTest is Test {
         CompositeBeacon beacon = _newBeacon(keeper);
         beacon.increaseCardinalityCap(10);
 
-        // an attacker calling every block would otherwise overwrite the circular buffer (H-02);
-        // the keeper gate blocks every such call regardless of how many blocks elapse
+        // Twenty accepted writes would overwrite the ten-slot observation buffer.
         for (uint256 i = 0; i < 20; i++) {
             vm.warp(block.timestamp + 12);
             vm.prank(attacker);
@@ -169,9 +167,7 @@ contract CompositeBeaconTest is Test {
         beacon.update();
     }
 
-    /// @dev twAvg must extrapolate from the keeper-sampled value, not a live composition. A constituent
-    /// updated right before a twAvg() call must NOT retroactively backfill the interval since the last
-    /// keeper update. Pre-fix (twAvg used live index()) the spiked constituent contaminated the average.
+    /// @dev Both hours use the keeper's sample of 350, even if a constituent changes before the average is read.
     function test_TwAvg_ExtrapolatesFromKeeperSampleNotLiveSpike() public {
         MockMutableBeacon a = new MockMutableBeacon(100);
         MockMutableBeacon b = new MockMutableBeacon(250);
@@ -182,23 +178,22 @@ contract CompositeBeaconTest is Test {
         CompositeBeacon beacon = new CompositeBeacon(refs, composer, keeper);
         beacon.increaseCardinalityCap(10); // retain the t0 observation across the keeper update
 
-        // t0: seeded at index 350. Advance an hour and let the keeper record that 350 over the interval.
+        // The keeper samples the basket one hour after deployment.
         uint256 t0 = block.timestamp;
         vm.warp(t0 + 1 hours);
         vm.prank(keeper);
-        beacon.update(); // writes the 350 observation; _lastIndex stays 350
+        beacon.update();
 
-        // Advance another hour WITHOUT a keeper update, then spike a constituent so live index() explodes.
+        // Change a constituent at the end of the second hour without taking a keeper sample.
         vm.warp(t0 + 2 hours);
-        a.setIndex(100_000); // live index() is now 100_250, but the keeper-sampled _lastIndex is still 350
+        a.setIndex(100_000); // The live basket now reads 100,250.
 
-        // Window spans the recorded segment (350) plus the extrapolated tail. The tail must use _lastIndex
-        // (350), giving a true average of 350 -- not (350 + 100_250) / 2 = 50_300 from the live spike.
+        // Using the live price for the second hour would give an average of 50,300.
         assertEq(beacon.twAvg(2 hours), 350, "twAvg must not backfill the interval with a live constituent spike");
     }
 }
 
-/// @dev Minimal IBeacon returning a fixed index; the TwAvg surface is unused by CompositeBeacon.
+/// @dev Returns a fixed index and deployment timestamp.
 contract MockBeacon is IBeacon {
     uint256 private immutable _INDEX;
     uint256 private immutable _UPDATED_AT;
@@ -219,7 +214,7 @@ contract MockBeacon is IBeacon {
     function increaseCardinalityCap(uint16) external pure override { }
 }
 
-/// @dev IBeacon whose index is settable, so a test can spike a constituent between calls.
+/// @dev Updates the index and timestamp together when a test changes the value.
 contract MockMutableBeacon is IBeacon {
     uint256 private _index;
     uint256 private _updatedAt;

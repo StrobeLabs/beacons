@@ -3,34 +3,29 @@ pragma solidity 0.8.30;
 
 import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 
-// This library was adapted from Uniswap's implementation.
+// Based on Uniswap's observation library.
 
-// The maximum usable length of the observations array is 2^16 - 1 so that max iterations in binary search is 16.
+// With at most 2^16 - 1 slots, binary search takes at most 16 iterations.
 uint256 constant MAX_CARDINALITY_CAP = 65_535;
 
-// The maximum trackable value. Total tracked time is bounded by the uint32 timestamp domain, so bounding every
-// written value by this ensures sum(val_i * dt_i) <= MAX_TRACKED_VAL * type(uint32).max <= type(uint216).max:
-// the cumulative accumulator can never overflow over any observation history.
+// Across the uint32 timestamp range, the sum of value * elapsed seconds is at most
+// MAX_TRACKED_VAL * type(uint32).max, which fits in uint216.
 uint256 constant MAX_TRACKED_VAL = uint256(type(uint216).max) / type(uint32).max;
 
 /// @title TwAvg
-/// @notice Provides utility to track a value and calculate time weighted averages on it.
-/// @dev Instances of the value at a given timestamp are stored in an observations array. This array is initialized with
-/// a cap of usable slots at 1. Anyone can pay the SSTOREs needed to increase this cap. Observations are overwritten
-/// when the cap of usable slots is reached.
+/// @notice Tracks a value over time and computes its time-weighted average.
+/// @dev The observation buffer starts with one slot. Anyone can pay to expand it. Once full, it overwrites
+/// the oldest observation on each write.
 library TwAvg {
     using SafeCastLib for uint256;
 
-    /// @notice Thrown when a value exceeds the domain the cumulative accumulator can track overflow-free.
-    /// @dev Rejected before any state is written, so no poisoned observation is stored and a corrected
-    /// update can follow.
+    /// @notice A write would record an interval with a value above MAX_TRACKED_VAL.
     error TrackedValTooLarge();
 
-    /// @notice State that must be stored by contracts using this library.
+    /// @notice A caller's observation buffer and its current position.
     /// @param index The index of the most recent observation.
     /// @param cardinality The number of usable slots in the observations array.
-    /// @param cardinalityCap The max size cardinality can be increased to.
-    /// cardinalityCap itself can also be increased up to MAX_CARDINALITY_CAP.
+    /// @param cardinalityCap The number of slots reserved for use, up to MAX_CARDINALITY_CAP.
     /// @param observations The array of observations.
     struct State {
         uint16 index;
@@ -39,51 +34,45 @@ library TwAvg {
         Observation[MAX_CARDINALITY_CAP] observations;
     }
 
-    /// @notice Observation stored each time the value being tracked changes.
-    /// @param timestamp The timestamp of the observation.
-    /// @param cumulativeVal The value accumulator, i.e. value * time elapsed since the first observation.
-    /// @param initialized Whether the observation is initialized.
+    /// @notice A timestamped total for calculating averages between observations.
+    /// @param timestamp The observation time in seconds.
+    /// @param cumulativeVal The sum of each tracked value times the seconds it was active since initialization.
+    /// @param initialized Whether the slot contains an observation.
     struct Observation {
         uint32 timestamp;
         uint216 cumulativeVal;
         bool initialized;
     }
 
-    /// @notice Initializes the observations array by writing the first slot.
-    /// @dev This should only be called once for the lifecycle of State.
-    /// BOOTSTRAP CAVEAT: the tracked value's history begins at initialization, so until the first
-    /// verified update is written, TWAP queries are dominated by the unauthenticated initial value
-    /// the tracking contract was constructed with. That initial value is trusted deployment
-    /// configuration (for perp markets it also seeds the pool's starting price); consumers should
-    /// treat bootstrap-period TWAPs as reflecting creator-supplied state until sufficient verified
-    /// history has accumulated.
-    /// @param state The caller's time weighted average helper data and observation history.
-    /// @param blockTimestamp The time of initialization, via block.timestamp truncated to uint32.
+    /// @notice Records the first observation with a cumulative value of zero.
+    /// @dev Call once per buffer. A beacon's average includes the creator's initial index for the time it held
+    /// before the first verified update. A Perp market created during that interval uses the initial index
+    /// to set its pool's starting price.
+    /// @param state The caller's observation buffer.
+    /// @param blockTimestamp The initialization time in seconds, truncated to uint32.
     function initialize(State storage state, uint32 blockTimestamp) internal {
         state.observations[0] = Observation({ timestamp: blockTimestamp, cumulativeVal: 0, initialized: true });
         state.cardinality = state.cardinalityCap = 1;
     }
 
-    /// @notice Allows cardinality to be increased to `newCap` when cardinality reaches old capacity.
-    /// @param state The caller's time weighted average helper data and observation history.
-    /// @param newCap The proposed new cardinality cap.
+    /// @notice Reserves more observation slots. Writes start using them at the end of the current buffer.
+    /// @param state The caller's observation buffer.
+    /// @param newCap The requested capacity in slots.
     function increaseCardinalityCap(State storage state, uint16 newCap) internal {
-        // no-op if the passed newCap value isn't greater than the current newCap value
         if (newCap <= state.cardinalityCap) return;
 
-        // store non-zero values in each slot to prevent fresh SSTOREs when they are first used
-        // these observations will not be in calculations since they are not initialized
+        // Pay the initial storage cost here. Reads skip these slots until a write initializes them.
         for (uint16 i = state.cardinalityCap; i < newCap; i++) {
             state.observations[i].timestamp = 1;
         }
         state.cardinalityCap = newCap;
     }
 
-    /// @notice Calculates a new observation given the most recent observation.
-    /// @param recentObservation The most recent observation stored.
-    /// @param blockTimestamp Timestamp of the new observation. This must be at or after recentObservation.timestamp.
-    /// @param currentVal The value at the time of the new observation.
-    /// @return newObservation The new observation to be stored.
+    /// @notice Extends the cumulative total to the new timestamp.
+    /// @param recentObservation The previous observation.
+    /// @param blockTimestamp The new timestamp, at or after the previous observation.
+    /// @param currentVal The value active between the two timestamps.
+    /// @return newObservation The observation at the new timestamp.
     function _calcObservation(
         Observation memory recentObservation,
         uint32 blockTimestamp,
@@ -101,42 +90,34 @@ library TwAvg {
         });
     }
 
-    /// @notice Writes an observation to the array.
-    /// @dev Writes at most once per block.
-    /// @param state The caller's time weighted average helper data and observation history.
+    /// @notice Records the value that was active since the previous observation.
+    /// @dev Writes at most one observation per timestamp.
+    /// @param state The caller's observation buffer.
     /// @param blockTimestamp The timestamp of the new observation.
-    /// @param currentVal The value at the time of the new observation.
+    /// @param currentVal The value active over the elapsed interval.
     function write(State storage state, uint32 blockTimestamp, uint256 currentVal) internal {
         uint16 cardinality = state.cardinality;
         uint16 cardinalityCap = state.cardinalityCap;
         Observation memory recentObservation = state.observations[state.index];
 
-        // early return if we've already written an observation this block
         if (recentObservation.timestamp == blockTimestamp) return;
 
-        // reject values whose time-weighted contribution could overflow the uint216 accumulator: without
-        // this, a single oversized value can be accepted while little time has passed and then permanently
-        // stick the write path once enough time elapses (cumulative + val * dt reverts on every write)
         require(currentVal <= MAX_TRACKED_VAL, TrackedValTooLarge());
 
-        // if cardinality is below the cap, we can bump cardinality to cardinalityCap
-        // index has to be at the end of the array's usable slots to maintain ordering
+        // Grow at the last usable slot to preserve chronological order across wraps.
         if (cardinalityCap > cardinality && state.index == (cardinality - 1)) state.cardinality = cardinalityCap;
 
-        // wrap index around to the beginning of the observations array if cardinality is at capacity
         state.index = (state.index + 1) % state.cardinality;
-        // use the most recent observation to calculate the next observation and store it at the new index
         state.observations[state.index] = _calcObservation(recentObservation, blockTimestamp, currentVal);
     }
 
-    /// @notice Fetches the observations beforeOrAt & atOrAfter a target such that target is in [beforeOrAt, atOrAfter].
-    /// @dev The results could be the same when cardinality = 1. The target must be older than the most recent
-    /// observation and newer (or the same age as) the oldest observation.
-    /// @param state The caller's time weighted average helper data and observation history.
-    /// @param oldestObservationIndex The index of the oldest observation.
-    /// @param targetTimestamp The timestamp to bracket beforeOrAt & atOrAfter around.
-    /// @return beforeOrAt The observation recorded before, or at, the target.
-    /// @return atOrAfter The observation recorded at, or after, the target.
+    /// @notice Finds consecutive observations that bracket the target timestamp.
+    /// @dev The target must be at or after the oldest observation and before the newest.
+    /// @param state The caller's observation buffer.
+    /// @param oldestObservationIndex The slot holding the oldest observation.
+    /// @param targetTimestamp The time to look up.
+    /// @return beforeOrAt The observation at or before the target.
+    /// @return atOrAfter The observation at or after the target.
     function _binarySearch(
         State storage state,
         uint16 oldestObservationIndex,
@@ -150,40 +131,32 @@ library TwAvg {
         Observation[MAX_CARDINALITY_CAP] storage observations = state.observations;
 
         uint256 l = oldestObservationIndex;
-        // if l is 0, then the most recent observation written to is the current index
-        // otherwise, we need to account for wrapping
+        // Keep search bounds in chronological order even when the newest slot precedes the oldest.
         uint256 r = l == 0 ? state.index : l + cardinality - 1;
         uint256 i;
 
         while (true) {
-            // calculate middle observation index
             i = (l + r) / 2;
 
-            // the actual index requires i % cardinality to wrap around if needed
             beforeOrAt = observations[i % cardinality];
-            // set atOrAfter to the observation index after beforeOrAt
             atOrAfter = observations[(i + 1) % cardinality];
 
             if (beforeOrAt.timestamp <= targetTimestamp) {
-                // if beforeOrAt <= targetTimestamp <= atOrAfter, we've found the answer
                 if (targetTimestamp <= atOrAfter.timestamp) break;
-                // else, beforeOrAt <= targetTimestamp but targetTimestamp > atOrAfter, so we need to search higher
                 l = i + 1;
             } else {
-                // beforeOrAt > targetTimestamp, so we need to search lower
                 r = i - 1;
             }
         }
     }
 
-    /// @notice Fetches the observations beforeOrAt and atOrAfter a given target timestamp.
-    /// @dev the oldest observation will be returned if target is before or at the oldest observation.
-    /// targetTimestamp must be older (or the same age as) block.timestamp.
-    /// @param state The caller's time weighted average helper data and observation history.
-    /// @param targetTimestamp The timestamp to bracket beforeOrAt & atOrAfter around.
-    /// @param currentVal The current value.
-    /// @return beforeOrAt The observation which occurred at, or before, the given timestamp.
-    /// @return atOrAfter The observation which occurred at, or after, the given timestamp.
+    /// @notice Finds observations on either side of the target timestamp.
+    /// @dev Uses the oldest observation for earlier targets and the current value to extrapolate past the newest.
+    /// @param state The caller's observation buffer.
+    /// @param targetTimestamp The time to look up, at or before the current block timestamp.
+    /// @param currentVal The value active since the newest observation.
+    /// @return beforeOrAt The observation at or before the target, or the oldest available.
+    /// @return atOrAfter The observation at or after the target.
     function _surrounding(
         State storage state,
         uint32 targetTimestamp,
@@ -195,38 +168,28 @@ library TwAvg {
     {
         Observation[MAX_CARDINALITY_CAP] storage observations = state.observations;
 
-        // if the target is before the oldest observation, we use the oldest observation's timestamp as the target
         uint16 oldestObservationIndex = (state.index + 1) % state.cardinality;
         Observation memory oldest = observations[oldestObservationIndex];
-        // after a cardinality bump, oldest slot (slot to write to next) may be uninitialized, so use slot 0 instead
+        // After the buffer grows, the next slot can be empty. Slot zero still holds the oldest observation.
         if (!oldest.initialized) oldest = observations[oldestObservationIndex = 0];
-        // use oldest observation as answer if target is before or at the oldest observation
         if (targetTimestamp <= oldest.timestamp) return (oldest, oldest);
 
         Observation memory newest = state.observations[state.index];
 
-        // if the most recent observation's timestamp is the target, we know mostRecent = beforeOrAt = atOrAfter
         if (targetTimestamp == newest.timestamp) return (newest, newest);
-        // if target timestamp is after the most recent observation, we know beforeOrAt = most recent observation
-        // and atOrAfter must be calculated based on the current value and time passed since most recent observation
         if (targetTimestamp > newest.timestamp) return (newest, _calcObservation(newest, targetTimestamp, currentVal));
 
-        // if we've reached this point, we have to binary search
         return _binarySearch(state, oldestObservationIndex, targetTimestamp);
     }
 
-    /// @notice Returns the cumulative value at any timestamp from the oldest observation to block.timestamp.
-    /// If called with a timestamp falling between two observations, returns the counterfactual cumulativeVal
-    /// at exactly the timestamp between the two observations.
-    /// @dev It a target timestamp older than the oldest observation is given, the oldest observation is used.
-    /// This funciton expects target timestamps equal to or older than block.timestamp.
-    /// @param state The caller's time weighted average helper data and observation history.
+    /// @notice Returns the cumulative value at the requested timestamp within retained history.
+    /// @dev Interpolates between observations and uses the oldest observation for earlier requests.
+    /// @param state The caller's observation buffer.
     /// @param blockTimestamp The current block timestamp.
-    /// @param targetTimestamp The timestamp of returned `cumulativeVal`.
-    /// @param currentVal The current value.
-    /// @return cumulativeVal The cumulative value at the target timestamp.
-    /// @return targetUsed The timestamp used for the cumulativeVal calculation. This will either be the targetTimestamp
-    /// or the timestamp of the observation used if the targetTimestamp is older than the oldest observation.
+    /// @param targetTimestamp The time to look up, at or before blockTimestamp.
+    /// @param currentVal The value active since the newest observation.
+    /// @return cumulativeVal The cumulative value at targetUsed.
+    /// @return targetUsed The later of the requested timestamp and the oldest observation's timestamp.
     function cumulativeValAtTimestamp(
         State storage state,
         uint32 blockTimestamp,
@@ -245,31 +208,27 @@ library TwAvg {
 
         (Observation memory beforeOrAt, Observation memory atOrAfter) = _surrounding(state, targetTimestamp, currentVal);
 
-        // early return if one of the observations has a timestamp equal to the target (or target is before the oldest)
         if (targetTimestamp <= beforeOrAt.timestamp) {
             return (beforeOrAt.cumulativeVal, beforeOrAt.timestamp);
         } else if (targetTimestamp == atOrAfter.timestamp) {
             return (atOrAfter.cumulativeVal, atOrAfter.timestamp);
-        }
-        // otherwise, the target is in between the two observations
-        else {
-            uint216 totalSpan = atOrAfter.timestamp - beforeOrAt.timestamp; // time between beforeOrAt and atOrAfter
-            uint216 spanToTarget = targetTimestamp - beforeOrAt.timestamp; // time between beforeOrAt and target
-            uint216 cvDelta = atOrAfter.cumulativeVal - beforeOrAt.cumulativeVal; // Δ cumVal: beforeOrAt to atOrAfter
+        } else {
+            uint216 totalSpan = atOrAfter.timestamp - beforeOrAt.timestamp;
+            uint216 spanToTarget = targetTimestamp - beforeOrAt.timestamp;
+            uint216 cvDelta = atOrAfter.cumulativeVal - beforeOrAt.cumulativeVal;
 
-            // calculate the delta in cumulativeVal from beforeOrAt to target and add it to beforeOrAt's cumulativeVal
+            // Interpolate the cumulative value between adjacent observations.
             return (beforeOrAt.cumulativeVal + (cvDelta * spanToTarget / totalSpan), targetTimestamp);
         }
     }
 
-    /// @notice Returns the time weighted average of tracked value given a lookback window.
-    /// @dev If the lookback window is 0, the current value is returned. If the lookback window points to a timestamp
-    /// older than the oldest observation, then the window is capped to the time since the oldest observation.
-    /// @param state The caller's time weighted average helper data and observation history.
-    /// @param lookbackWindow The time window to calculate the average over.
+    /// @notice Averages the tracked value over the portion of the lookback window still in the buffer.
+    /// @dev Returns the current value if the retained window has zero duration.
+    /// @param state The caller's observation buffer.
+    /// @param lookbackWindow The requested lookback in seconds.
     /// @param blockTimestamp The current block timestamp truncated to uint32.
-    /// @param currentVal The current value.
-    /// @return twAvg The calculated time weighted average.
+    /// @param currentVal The value active since the newest observation.
+    /// @return twAvg The time-weighted average.
     function timeWeightedAvg(
         State storage state,
         uint32 lookbackWindow,
@@ -290,8 +249,6 @@ library TwAvg {
             cumulativeValAtTimestamp(state, blockTimestamp, blockTimestamp, currentVal);
 
         uint256 delta = cumulativeValEnd - cumulativeValStart;
-        // only fall back to the current value when the window collapses to a single instant; otherwise return
-        // the true average. A zero delta over a real span means the tracked value was zero over the window.
         return startTimestamp == endTimestamp ? currentVal : delta / (endTimestamp - startTimestamp);
     }
 }

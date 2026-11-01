@@ -5,14 +5,12 @@ import { ContinuousAllocation } from "../../../src/core/group/groupfns/Continuou
 import { WAD } from "../../../src/libraries/Constants.sol";
 import { Test } from "forge-std/Test.sol";
 
-/// @notice H-08: the directional delta must be scaled by total relevant mass, so a mostly-irrelevant
-/// prediction is dampened instead of moving the index as hard as a fully-relevant one with the same
-/// conditional split. A fully-irrelevant prediction (predSum == 0) applies decay only, never reverts.
+/// @notice Relevant mass scales the directional change. A report with zero relevant mass only applies decay.
 contract ContinuousAllocationTest is Test {
     uint256 internal constant _SIGMA_BASE = 0.01e18;
     uint256 internal constant _SCALE_FACTOR = 1e18;
 
-    /// @dev baseline [irrelevant=0.8, A=0.1, B=0.1] => conditional baseline [0.5, 0.5]
+    /// @dev The baseline assigns 0.8 to the irrelevant class and splits the remaining mass equally.
     function _classProbs() internal pure returns (uint256[] memory p) {
         p = new uint256[](3);
         (p[0], p[1], p[2]) = (0.8e18, 0.1e18, 0.1e18);
@@ -32,28 +30,26 @@ contract ContinuousAllocationTest is Test {
         return new ContinuousAllocation(_classProbs(), _SIGMA_BASE, _SCALE_FACTOR, WAD);
     }
 
-    /// @dev Same conditional 70/30 split, but second prediction is ~99% irrelevant: it must move the
-    /// index by exactly the relevant-mass ratio (0.01) of the fully-relevant prediction's move.
+    /// @dev Both reports split relevant mass 70/30. The second has 1% relevant mass and moves each index 1% as far.
     function test_LowRelevanceMass_IsDampened() public {
         ContinuousAllocation ca = _newNoDecay();
 
         int256[] memory full = ca.zSpaceIndices(_z(0, 0), _pred(0, 0.7e18, 0.3e18)); // predSum = 1.0
         int256[] memory faint = ca.zSpaceIndices(_z(0, 0), _pred(0.99e18, 0.007e18, 0.003e18)); // predSum = 0.01
 
-        // faint move is 1/100th of the full move (relevant mass ratio 0.01 / 1.0)
+        // The second report has one hundredth of the relevant mass.
         assertEq(full[0], faint[0] * 100);
         assertEq(full[1], faint[1] * 100);
 
-        // and strictly smaller in magnitude
         assertLt(faint[0], full[0]);
-        assertGt(faint[1], full[1]); // both negative; faint is closer to zero
+        assertGt(faint[1], full[1]); // Both changes are negative.
     }
 
     /// @dev When the prediction's conditional split equals the baseline split, delta is zero.
     function test_BaselineNeutralPrediction_NoMovement() public {
         ContinuousAllocation ca = _newNoDecay();
 
-        // relevant split 0.3 / 0.3 == baseline 0.5 / 0.5
+        // Both relevant classes have score 0.3, matching the equal baseline split.
         int256[] memory result = ca.zSpaceIndices(_z(5e18, -3e18), _pred(0.4e18, 0.3e18, 0.3e18));
 
         assertEq(result[0], 5e18);
@@ -63,12 +59,12 @@ contract ContinuousAllocationTest is Test {
     function test_FullyIrrelevantPrediction_DecayOnly_NoRevert() public {
         ContinuousAllocation noDecay = _newNoDecay();
 
-        // predSum == 0; with DECAY == WAD the z-indices are unchanged and it must not revert
+        // With full retention, zero relevant mass leaves both indices unchanged.
         int256[] memory unchanged = noDecay.zSpaceIndices(_z(7e18, -2e18), _pred(WAD, 0, 0));
         assertEq(unchanged[0], 7e18);
         assertEq(unchanged[1], -2e18);
 
-        // with DECAY < WAD only the decay is applied (no directional delta)
+        // With partial retention, zero relevant mass only applies decay.
         ContinuousAllocation halfDecay = new ContinuousAllocation(_classProbs(), _SIGMA_BASE, _SCALE_FACTOR, 0.5e18);
         int256[] memory decayed = halfDecay.zSpaceIndices(_z(8e18, -4e18), _pred(WAD, 0, 0));
         assertEq(decayed[0], 4e18);

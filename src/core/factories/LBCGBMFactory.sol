@@ -8,17 +8,17 @@ import { Identity } from "../standalone/preprocessors/Identity.sol";
 import { Bounded } from "../standalone/transforms/Bounded.sol";
 
 /// @title LBCGBMFactory
-/// @notice A factory for creating StandaloneBeacon instances pre-configured with
-/// an Identity preprocessor, CGBM base function, and Bounded transform.
+/// @notice Deploys standalone beacons with an Identity preprocessor, CGBM base function, and Bounded
+/// transform.
 contract LBCGBMFactory {
-    /// @notice Creates a new StandaloneBeacon with all sub-components wired together.
+    /// @notice Deploys a beacon and binds its ECDSA verifier and CGBM base function.
     /// @param signer The address of the ECDSA signer.
     /// @param measurementScale The measurement scale for the Identity preprocessor.
-    /// @param sigmaBase The base sigma for CGBM.
-    /// @param scalingFactor The scaling factor for CGBM.
-    /// @param alpha The alpha parameter for CGBM.
-    /// @param decay The decay parameter for CGBM.
-    /// @param initialSigmaRatio The initial sigma ratio for CGBM.
+    /// @param sigmaBase Base volatility per report, in WAD.
+    /// @param scalingFactor Base volatility multiplier, in WAD.
+    /// @param alpha Exponent applied to the prediction magnitude, in WAD.
+    /// @param decay Fraction of prior state retained per signal, in WAD.
+    /// @param initialSigmaRatio Initial negative-to-positive magnitude ratio, in WAD.
     /// @param minVariance The lower bound on the variance factor for CGBM.
     /// @param minIndex The minimum index for the Bounded transform.
     /// @param maxIndex The maximum index for the Bounded transform.
@@ -42,7 +42,6 @@ contract LBCGBMFactory {
         external
         returns (StandaloneBeacon)
     {
-        // this factory is the binder for the CallerBound components, so it binds them to the beacon atomically
         ECDSAVerifier verifier = new ECDSAVerifier(signer, address(this));
         Identity preprocessor = new Identity(measurementScale);
         CGBM baseFn = new CGBM(sigmaBase, scalingFactor, alpha, decay, initialSigmaRatio, minVariance, address(this));

@@ -4,14 +4,14 @@ pragma solidity 0.8.30;
 import { DiscreteAllocation } from "../DiscreteAllocation.sol";
 
 /// @title DiscreteAllocationFactory
-/// @notice A factory for creating DiscreteAllocation group function instances.
+/// @notice Deploys DiscreteAllocation contracts.
 contract DiscreteAllocationFactory {
-    /// @notice Creates a new DiscreteAllocation group function.
-    /// @param classProbs The class probabilities (must sum to WAD).
-    /// @param sigmaBase The base sigma value.
-    /// @param scaleFactor The scale factor.
-    /// @param decay The decay parameter.
-    /// @return groupFn The newly created DiscreteAllocation instance.
+    /// @notice Deploys a DiscreteAllocation.
+    /// @param classProbs Baseline probabilities that sum to 1e18. Index zero is the irrelevant class.
+    /// @param sigmaBase The per-report base volatility, scaled by 1e18.
+    /// @param scaleFactor The multiplier for base volatility, scaled by 1e18.
+    /// @param decay The fraction of the previous state to retain per report, scaled by 1e18.
+    /// @return groupFn The deployed DiscreteAllocation.
     function createGroupFn(
         uint256[] memory classProbs,
         uint256 sigmaBase,

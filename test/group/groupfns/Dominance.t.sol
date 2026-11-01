@@ -7,8 +7,7 @@ import { Dominance } from "../../../src/core/group/groupfns/Dominance.sol";
 import { ICallerBound } from "../../../src/interfaces/ICallerBound.sol";
 import { Test } from "forge-std/Test.sol";
 
-/// @notice H-09: each relevant class score is already unconditional, so the observation must be the
-/// raw prediction[i+1] -- NOT discounted again by (1 - prediction[0]).
+/// @notice Each relevant class adds its unconditional prediction score to its accumulator.
 contract DominanceTest is Test {
     uint256 internal constant _ALPHA = 0.1e18;
     uint256 internal constant _DECAY = 0.95e18;
@@ -23,7 +22,6 @@ contract DominanceTest is Test {
     }
 
     function _prediction() internal pure returns (uint256[] memory p) {
-        // [irrelevant=0.8, A=0.14, B=0.06]
         p = new uint256[](3);
         (p[0], p[1], p[2]) = (0.8e18, 0.14e18, 0.06e18);
     }
@@ -33,7 +31,7 @@ contract DominanceTest is Test {
 
         int256[] memory result = dom.zSpaceIndices(new int256[](2), _prediction());
 
-        // initial EMA is 0, so newEma == observation == raw unconditional class score
+        // The accumulator starts at zero, so its first value equals the class score.
         assertEq(dom.ema(0), 0.14e18, "ema A must equal raw 0.14, not 0.14 * 0.2");
         assertEq(dom.ema(1), 0.06e18, "ema B must equal raw 0.06, not 0.06 * 0.2");
 
@@ -44,7 +42,6 @@ contract DominanceTest is Test {
 
     function test_ZSpaceIndices_RevertsWhenCallerUnauthorized() public {
         Dominance dom = new Dominance(3, _ALPHA, _DECAY, _zeros2(), address(this));
-        // not bound to this test contract
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
         dom.zSpaceIndices(new int256[](2), _prediction());

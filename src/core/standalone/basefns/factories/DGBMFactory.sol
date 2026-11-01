@@ -4,15 +4,15 @@ pragma solidity 0.8.30;
 import { DGBM } from "../DGBM.sol";
 
 /// @title DGBMFactory
-/// @notice A factory for creating DGBM base function instances.
+/// @notice Deploys base functions for binary classifications.
 contract DGBMFactory {
-    /// @notice Creates a new DGBM base function.
-    /// @param sigmaBase The base sigma value.
-    /// @param scalingFactor The scaling factor.
-    /// @param decay The decay parameter.
-    /// @param initialPositiveRate The initial positive rate.
-    /// @return baseFn The newly created DGBM instance, bindable by the caller.
-    /// @dev The caller (msg.sender) becomes the component's binder and must bind it to its parent.
+    /// @notice Deploys a DGBM base function with the caller as binder.
+    /// @param sigmaBase Base volatility per report, in WAD.
+    /// @param scalingFactor Multiplier for base volatility, in WAD.
+    /// @param decay Fraction of prior state retained per signal, in WAD.
+    /// @param initialPositiveRate Initial probability of a positive report, in WAD.
+    /// @return baseFn The deployed DGBM base function.
+    /// @dev The caller must bind the base function to its parent.
     function createBaseFn(
         uint256 sigmaBase,
         uint256 scalingFactor,

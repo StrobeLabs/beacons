@@ -10,7 +10,7 @@ contract CGBMTest is Test {
     uint256 internal constant _SCALING_FACTOR = WAD;
     uint256 internal constant _ALPHA = WAD / 2;
     uint256 internal constant _INITIAL_SIGMA_RATIO = WAD;
-    // floored sigma = _SIGMA_BASE / sqrt(_MIN_VARIANCE) = 0.1 / 0.01 = 10, within the safe per-report bound
+    // The maximum sigma is 10 at the variance floor of 0.0001.
     uint256 internal constant _MIN_VARIANCE = 1e14;
 
     function _newBound(uint256 decay) internal returns (CGBM cgbm) {
@@ -23,7 +23,6 @@ contract CGBMTest is Test {
         new CGBM(_SIGMA_BASE, _SCALING_FACTOR, _ALPHA, 0.9e18, _INITIAL_SIGMA_RATIO, 0, address(this));
     }
 
-    /// @dev L-01: reject derived-value dust configs that would otherwise be degenerate.
     function test_Constructor_RevertsOnZeroDecay() public {
         vm.expectRevert(CGBM.InvalidDecay.selector);
         new CGBM(_SIGMA_BASE, _SCALING_FACTOR, _ALPHA, 0, _INITIAL_SIGMA_RATIO, _MIN_VARIANCE, address(this));
@@ -46,36 +45,31 @@ contract CGBMTest is Test {
         new CGBM(_SIGMA_BASE, _SCALING_FACTOR, _ALPHA, 0.9e18, 1e8, _MIN_VARIANCE, address(this));
     }
 
-    /// @dev A zero exponent makes every non-neutral prediction a magnitude-one signal (binary-sign mode);
-    /// DGBM is the explicit binary base function, so CGBM rejects the configuration.
+    /// @dev A zero exponent would give every non-neutral prediction magnitude one.
     function test_Constructor_RevertsOnZeroAlpha() public {
         vm.expectRevert(CGBM.InvalidAlpha.selector);
         new CGBM(_SIGMA_BASE, _SCALING_FACTOR, 0, 0.9e18, _INITIAL_SIGMA_RATIO, _MIN_VARIANCE, address(this));
     }
 
-    /// @dev A dust minVariance lets the floored sigma exceed the transform-safe z domain: a single report
-    /// could produce a latent delta spanning the whole exponentiation range. (1e6 was this suite's own
-    /// previous constant: floored sigma = 0.1 / sqrt(1e-12) = 1e5 >> EXP_OVERFLOW.)
+    /// @dev At this variance floor, the maximum sigma is 100,000, above EXP_OVERFLOW in unscaled units.
     function test_Constructor_RevertsOnMinVarianceTooSmall() public {
         vm.expectRevert(CGBM.InvalidMinVariance.selector);
         new CGBM(_SIGMA_BASE, _SCALING_FACTOR, _ALPHA, 0.9e18, _INITIAL_SIGMA_RATIO, 1e6, address(this));
     }
 
-    /// @dev A huge minVariance rounds the floored sigma to zero, freezing every report.
+    /// @dev This variance floor rounds the maximum sigma to zero.
     function test_Constructor_RevertsOnMinVarianceFreezingSigma() public {
         // scaledSigmaBase = 1e6; sqrtWad(1e31) ~ 3.16e24; divWad(1e6, 3.16e24) == 0
         vm.expectRevert(CGBM.InvalidMinVariance.selector);
         new CGBM(1e6, WAD, _ALPHA, 0.9e18, _INITIAL_SIGMA_RATIO, 1e31, address(this));
     }
 
-    /// @dev M01: the neutral prediction (HALF_WAD) is a valid, zero-magnitude sample, not a revert.
     function test_ZDelta_NeutralPrediction_ReturnsZeroNoRevert() public {
         CGBM cgbm = _newBound(0.9e18);
         assertEq(cgbm.zDelta(HALF_WAD), int256(0));
-        assertEq(cgbm.zDelta(HALF_WAD), int256(0)); // repeatable
+        assertEq(cgbm.zDelta(HALF_WAD), int256(0));
     }
 
-    /// @dev M01: a run of neutral predictions stays a no-op and never reverts on powWad(0).
     function test_ZDelta_NeutralStreak_NoRevert() public {
         CGBM cgbm = _newBound(0.9e18);
         for (uint256 i = 0; i < 30; i++) {
@@ -83,8 +77,8 @@ contract CGBMTest is Test {
         }
     }
 
-    /// @dev M02: a long one-sided streak with fast decay drives the opposite variance side to zero;
-    /// without the floor sigma's divWad reverts. The floor keeps the variance (and sigma) finite.
+    /// @dev A long run in one direction can round the opposite variance contribution to zero. The variance
+    /// floor keeps the denominator positive.
     function test_ZDelta_OneSidedStreak_NoRevert() public {
         CGBM cgbm = _newBound(0.5e18);
         int256 delta;
@@ -94,9 +88,7 @@ contract CGBMTest is Test {
         assertGe(delta, 0);
     }
 
-    // ---- no-signal predictions must not corrupt the variance estimator ----
-
-    // with _ALPHA == WAD the magnitude is linear in normP, so HALF_WAD + 1 gives m == 2 and mSq == 0 (dust).
+    // With alpha equal to WAD, this prediction gives magnitude 2 and a squared magnitude that rounds to zero.
     uint256 internal constant _DUST_PREDICTION = HALF_WAD + 1;
 
     function _newBoundAlpha(uint256 decay, uint256 alpha) internal returns (CGBM cgbm) {
@@ -122,7 +114,6 @@ contract CGBMTest is Test {
         assertEq(cgbm.effectiveN(), effectiveN, "effectiveN mutated");
     }
 
-    /// @dev An exact-neutral prediction (m == 0) returns zero and mutates no accumulator.
     function test_ZDelta_NeutralPrediction_DoesNotMutateState() public {
         CGBM cgbm = _newBound(0.9e18);
         uint256 mUp = cgbm.mUp();
@@ -134,7 +125,6 @@ contract CGBMTest is Test {
         _assertStateUnchanged(cgbm, mUp, mDown, fSqUp, fSqDown, effectiveN);
     }
 
-    /// @dev A dust prediction (m != 0 but m*m rounds to zero) returns zero and mutates no accumulator.
     function test_ZDelta_DustPrediction_DoesNotMutateState() public {
         CGBM cgbm = _newBoundAlpha(0.9e18, WAD);
         uint256 mUp = cgbm.mUp();
@@ -146,8 +136,8 @@ contract CGBMTest is Test {
         _assertStateUnchanged(cgbm, mUp, mDown, fSqUp, fSqDown, effectiveN);
     }
 
-    /// @dev No-signal priming (neutral + dust) must not amplify a later directional update. Against the
-    /// pre-fix code the primed accumulators shrink the variance and inflate this delta.
+    /// @dev Neutral reports and reports whose squared magnitude rounds to zero must preserve the next
+    /// directional return.
     function test_ZDelta_NoSignalPriming_DoesNotAmplify() public {
         int256 baseline = _newBoundAlpha(0.99e18, WAD).zDelta(WAD);
 
@@ -159,12 +149,9 @@ contract CGBMTest is Test {
         assertEq(primed.zDelta(WAD), baseline, "no-signal priming changed the directional update");
     }
 
-    /// @dev From a shared (asymmetric) pre-observation state, the positive and negative counterfactual branch
-    /// returns are probability-weighted neutral: pHat*deltaPos + (1 - pHat)*deltaNeg == 0. Against the
-    /// pre-fix code the two branches used different post-update pHat/sigma and this sum was materially
-    /// nonzero (expected latent movement pointed away from zero).
+    /// @dev Opposite predictions of equal magnitude use the same prior probability and volatility. Their
+    /// probability-weighted returns should cancel within rounding tolerance.
     function test_ZDelta_CounterfactualBranchesAreNeutral() public {
-        // prime two identical CGBMs into the same asymmetric state
         CGBM a = _newBound(0.9e18);
         CGBM b = _newBound(0.9e18);
         for (uint256 i = 0; i < 5; i++) {
@@ -172,11 +159,10 @@ contract CGBMTest is Test {
             b.zDelta(0.8e18);
         }
 
-        // shared pre-observation pHat (decay-invariant, so readable from the public masses)
+        // Estimate the prior before either instance receives the test observation.
         uint256 pHat = a.mUp() * WAD / (a.mUp() + a.mDown());
         assertGt(pHat, HALF_WAD, "priming must make the state asymmetric");
 
-        // same magnitude on both sides: HALF_WAD + 0.3 (positive) vs HALF_WAD - 0.3 (negative)
         int256 deltaPos = a.zDelta(HALF_WAD + 0.3e18);
         int256 deltaNeg = b.zDelta(HALF_WAD - 0.3e18);
 
@@ -184,33 +170,25 @@ contract CGBMTest is Test {
         assertApproxEqAbs(weighted, int256(0), 1e9, "probability-weighted branch update must be ~0");
     }
 
-    /// @dev Regression for the pre-observation snapshot reorder (H-08/H-10): a near-memoryless decay can
-    /// round both masses to zero after aging, so the snapshot's mTotal is 0. This must fall back to a
-    /// neutral prior (pHat = 0.5) instead of reverting on divWad(0) -- and the fallback must preserve the
-    /// shared-snapshot neutrality the reorder restored (0.5*deltaPos + 0.5*deltaNeg == 0).
+    /// @dev If decay rounds both masses to zero, the prior gives both directions equal weight. Equal and
+    /// opposite signals should then yield opposite returns of the same magnitude.
     function test_ZDelta_ZeroMassSnapshot_NeutralPriorNoRevert() public {
-        // decay = 1 wei (~memoryless): after one partial-confidence report, the next aging rounds both
-        // mUp and mDown to zero.
+        // After one partial-confidence report, a decay of one wei rounds both masses to zero on the next
+        // report.
         CGBM a = _newBound(1);
         CGBM b = _newBound(1);
-        a.zDelta(0.9e18); // prime both identically into the zero-mass state
+        a.zDelta(0.9e18);
         b.zDelta(0.9e18);
 
-        // the second report's snapshot sees mTotal == 0 -> neutral prior, no revert
         int256 deltaPos = a.zDelta(0.9e18); // x > 0
         int256 deltaNeg = b.zDelta(0.1e18); // x < 0, same |x|
         assertGt(deltaPos, 0);
         assertLt(deltaNeg, 0);
-        // pHat = 0.5 fallback keeps the weighted branch update at 0 exactly (H-08 neutrality preserved)
         assertEq(deltaPos + deltaNeg, 0, "neutral prior must keep the weighted branch update at 0");
     }
 
-    /// @dev From any reachable pre-state, a stronger same-direction prediction must never produce a SMALLER
-    /// latent move than a weaker one. Folding the current sample into the variance BEFORE pricing could
-    /// shrink sigma by more than the larger magnitude grew the return, inverting confidence ordering; the
-    /// pre-observation snapshot removes the sample's effect on sigma/pHat, so the move is proportional to
-    /// the magnitude alone. Two beacons replay an identical fuzzed history into a shared pre-state, then
-    /// each takes one same-direction report; the more confident report's |zDelta| must dominate.
+    /// @dev Two instances receive the same history and then different confidences in the same direction. The
+    /// larger confidence must produce at least as large an absolute return.
     function testFuzz_SameDirectionMagnitude_MonotonicInConfidence(
         uint256 decay,
         uint256[8] memory history,
@@ -220,26 +198,23 @@ contract CGBMTest is Test {
     )
         public
     {
-        decay = bound(decay, 1, WAD); // full valid decay range, including the near-memoryless regime
+        decay = bound(decay, 1, WAD);
         CGBM weak = _newBound(decay);
         CGBM strong = _newBound(decay);
 
-        // replay an identical arbitrary history on both instances -> identical reachable pre-state
         for (uint256 i = 0; i < history.length; i++) {
             uint256 p = bound(history[i], 0, WAD);
             weak.zDelta(p);
             strong.zDelta(p);
         }
 
-        // Two same-direction confidences with magStrong >= magWeak. normP = |2p - WAD| is the confidence
-        // magnitude; map it back onto one side of HALF_WAD so both reports share a direction. With p =
-        // HALF_WAD +/- n/2, normP == n rounded down to even, which stays monotonic in n.
+        // Place both predictions on the same side of HALF_WAD. Integer division rounds odd magnitudes down
+        // and preserves their order.
         uint256 nWeak = bound(magWeak, 1, WAD);
         uint256 nStrong = bound(magStrong, nWeak, WAD);
         uint256 predWeak = positive ? HALF_WAD + nWeak / 2 : HALF_WAD - nWeak / 2;
         uint256 predStrong = positive ? HALF_WAD + nStrong / 2 : HALF_WAD - nStrong / 2;
 
-        // identical pre-state -> sigma and pHat are shared, so the move depends only on the confidence
         uint256 moveWeak = _abs(weak.zDelta(predWeak));
         uint256 moveStrong = _abs(strong.zDelta(predStrong));
 

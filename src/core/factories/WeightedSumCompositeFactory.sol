@@ -7,9 +7,9 @@ import { CompositeBeacon } from "../composite/CompositeBeacon.sol";
 import { WeightedSum } from "../composite/composers/WeightedSum.sol";
 
 /// @title WeightedSumCompositeFactory
-/// @notice A factory for creating CompositeBeacon instances with a WeightedSum composer.
+/// @notice Deploys composite beacons that use a WeightedSum composer.
 contract WeightedSumCompositeFactory {
-    /// @notice Creates a new CompositeBeacon with a WeightedSum composer.
+    /// @notice Deploys the composer and the beacon that reads it.
     /// @param referenceBeacons The reference beacons to compose.
     /// @param weights The weights for the WeightedSum composer.
     /// @param keeper The address authorized to call update() on the beacon.

@@ -2,15 +2,15 @@
 pragma solidity 0.8.30;
 
 /// @title IVerifier
-/// @notice Interface for verifiers that validate proofs and extract measurement data.
+/// @notice Authenticates inputs and returns their measurements.
 interface IVerifier {
-    /// @notice Thrown when a proof has already been used.
+    /// @notice The verifier has already accepted this proof.
     error ProofReuse();
 
-    /// @notice Decodes and verifies a proof and inputs pair. If valid, it extracts measurement data.
-    /// @dev This function should revert if the proof and inputs pair is invalid.
+    /// @notice Verifies the proof against its inputs and returns the authenticated measurements.
+    /// @dev Implementations should revert on an invalid proof or invalid inputs.
     /// @param proof The proof of valid inputs.
-    /// @param inputs The corresponding inputs, usually containing data to help calculate new state.
-    /// @return measurement Measurement data that can be used to update state.
+    /// @param inputs The encoded inputs the proof authenticates.
+    /// @return measurement The authenticated measurements.
     function verify(bytes calldata proof, bytes calldata inputs) external returns (uint256[] memory);
 }

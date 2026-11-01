@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-// Script output is intentional.
 // solhint-disable no-console
 
 import { CompositeBeaconFactory } from "../src/core/composite/CompositeBeaconFactory.sol";
@@ -46,7 +45,7 @@ contract DeployFactories is Script {
         TernaryToBinaryFactory ttbf = new TernaryToBinaryFactory();
         console.log("TernaryToBinaryFactory:", address(ttbf));
 
-        // BaseFn factories
+        // Base function factories
         CGBMFactory cgbmf = new CGBMFactory();
         console.log("CGBMFactory:", address(cgbmf));
 
@@ -64,7 +63,7 @@ contract DeployFactories is Script {
         WeightedSumFactory wsf = new WeightedSumFactory();
         console.log("WeightedSumFactory:", address(wsf));
 
-        // GroupFn factories
+        // Group function factories
         DominanceFactory df = new DominanceFactory();
         console.log("DominanceFactory:", address(df));
 
@@ -77,7 +76,7 @@ contract DeployFactories is Script {
         DiscreteAllocationFactory daf = new DiscreteAllocationFactory();
         console.log("DiscreteAllocationFactory:", address(daf));
 
-        // GroupTransform factories
+        // Group transform factories
         SoftmaxFactory sf = new SoftmaxFactory();
         console.log("SoftmaxFactory:", address(sf));
 

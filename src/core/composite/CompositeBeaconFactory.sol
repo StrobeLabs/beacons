@@ -7,13 +7,13 @@ import { IComposer } from "../../interfaces/IComposer.sol";
 import { CompositeBeacon } from "./CompositeBeacon.sol";
 
 /// @title CompositeBeaconFactory
-/// @notice A factory for creating CompositeBeacon instances with generic components.
+/// @notice Deploys CompositeBeacon contracts.
 contract CompositeBeaconFactory {
-    /// @notice Creates a new CompositeBeacon.
+    /// @notice Deploys a CompositeBeacon.
     /// @param referenceBeacons The reference beacons to compose.
-    /// @param composer The composer instance.
+    /// @param composer The composer that combines the reference indices.
     /// @param keeper The address authorized to call update() on the beacon.
-    /// @return beacon The newly created CompositeBeacon instance.
+    /// @return beacon The deployed CompositeBeacon.
     function createBeacon(
         IBeacon[] memory referenceBeacons,
         IComposer composer,
