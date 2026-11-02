@@ -46,6 +46,16 @@ deploy contract-name chain *args:
         "${cmd[@]}"
     fi
 
+FUZZ_SUITES := 'FuzzTest$'
+
+# Run the deterministic unit and integration suites
+@test-unit-integration:
+    forge test -vvv --no-match-contract '{{ FUZZ_SUITES }}'
+
+# Run the fuzz suites
+@test-fuzz:
+    forge test -vvv --match-contract '{{ FUZZ_SUITES }}'
+
 GLOBS_SOLIDITY := "{script,src,test}/**/*.sol"
 
 # Run Solidity linting and all formatting checks

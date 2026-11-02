@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import { Test } from "forge-std/Test.sol";
 import { Bounded } from "src/core/standalone/transforms/Bounded.sol";
 import { EXP_OVERFLOW, EXP_UNDERFLOW, WAD } from "src/libraries/Constants.sol";
-import { LARGEST_REACHABLE_MAX_INDEX } from "test/utils/TransformBounds.sol";
+import { BaseTest } from "test/BaseTest.sol";
 
-contract BoundedTest is Test {
+contract BoundedTest is BaseTest {
     /// @dev With maxIndex at the uint128 limit, the transform accepts the range and its maximum output fits.
     function test_ReachableIndex_AcceptsAtUint128Boundary() public {
         Bounded transform = new Bounded(0, LARGEST_REACHABLE_MAX_INDEX, WAD);

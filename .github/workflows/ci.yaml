@@ -42,6 +42,10 @@ jobs:
         with:
           submodules: recursive
       - uses: ./.github/actions/setup-foundry
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3.1.0
       - name: Check production contract sizes
         run: forge build --sizes --skip 'test/**' --skip 'script/**'
-      - run: forge test -vvv
+      - name: Run unit and integration tests
+        run: just test-unit-integration
+      - name: Run fuzz tests
+        run: just test-fuzz

@@ -20,6 +20,13 @@ bun install --frozen-lockfile
 Use `just full-check` to run Solhint, Forge formatting checks, and Prettier. Use `just full-write` to apply their fixes.
 The pre-commit hook formats staged files and applies Solidity lint fixes.
 
+Run either CI test group locally with the same fuzz settings.
+
+```sh
+FOUNDRY_PROFILE=ci just test-unit-integration
+FOUNDRY_PROFILE=ci just test-fuzz
+```
+
 ## Deploy
 
 Copy `.env.example` to `.env` and set the RPC URL for your chain. Set `ETHERSCAN_API_KEY` if you use `--verify`. Import

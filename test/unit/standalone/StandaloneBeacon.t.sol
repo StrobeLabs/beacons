@@ -8,28 +8,36 @@ import { Bounded } from "src/core/standalone/transforms/Bounded.sol";
 import { Unbounded } from "src/core/standalone/transforms/Unbounded.sol";
 import { IBaseFn } from "src/interfaces/IBaseFn.sol";
 import { IPreprocessor } from "src/interfaces/IPreprocessor.sol";
-import { IVerifier } from "src/interfaces/IVerifier.sol";
 import { EXP_OVERFLOW, Q96, WAD } from "src/libraries/Constants.sol";
-import { Test } from "forge-std/Test.sol";
+import { DecodingVerifier } from "../../mocks/DecodingVerifier.sol";
+import { BaseTest } from "../../BaseTest.sol";
 
-contract StandaloneBeaconTest is Test {
+contract StandaloneBeaconTest is BaseTest {
     function test_BoundedInitialization_DoesNotSnapToMidpointOnFirstUpdate() public {
         uint256 initialIndex = 25 * Q96;
         StandaloneBeacon beacon = new StandaloneBeacon(
-            new MockVerifier(), new MockPreprocessor(), new MockBaseFn(0), new Bounded(0, 100 * Q96, WAD), initialIndex
+            new DecodingVerifier(),
+            new MockPreprocessor(),
+            new MockBaseFn(0),
+            new Bounded(0, 100 * Q96, WAD),
+            initialIndex
         );
 
-        beacon.update("", abi.encode(_singleValueArray(0)));
+        beacon.update("", abi.encode(toArray(0)));
 
         assertApproxEqAbs(_index(beacon), initialIndex, initialIndex / 1e9 + 1);
     }
 
     function test_Index_TracksLastAcceptedUpdate() public {
-        uint256 t0 = 1_000_000;
+        uint256 t0 = START_TIME;
         vm.warp(t0);
         uint256 initialIndex = 25 * Q96;
         StandaloneBeacon beacon = new StandaloneBeacon(
-            new MockVerifier(), new MockPreprocessor(), new MockBaseFn(0), new Bounded(0, 100 * Q96, WAD), initialIndex
+            new DecodingVerifier(),
+            new MockPreprocessor(),
+            new MockBaseFn(0),
+            new Bounded(0, 100 * Q96, WAD),
+            initialIndex
         );
 
         (uint256 index, uint256 updatedAt) = beacon.index();
@@ -37,7 +45,7 @@ contract StandaloneBeaconTest is Test {
         assertEq(updatedAt, t0);
 
         vm.warp(t0 + 1 days);
-        beacon.update("", abi.encode(_singleValueArray(0)));
+        beacon.update("", abi.encode(toArray(0)));
 
         (, updatedAt) = beacon.index();
         assertEq(updatedAt, t0 + 1 days);
@@ -49,14 +57,14 @@ contract StandaloneBeaconTest is Test {
         MockBaseFn baseFn = new MockBaseFn(15e18);
         Unbounded transform = new Unbounded(WAD);
         StandaloneBeacon beacon =
-            new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, WAD);
+            new StandaloneBeacon(new DecodingVerifier(), new MockPreprocessor(), baseFn, transform, WAD);
 
-        beacon.update("", abi.encode(_singleValueArray(0))); // z = 15e18
-        beacon.update("", abi.encode(_singleValueArray(0))); // The second update caps z at 20e18.
+        beacon.update("", abi.encode(toArray(0))); // z = 15e18
+        beacon.update("", abi.encode(toArray(0))); // The second update caps z at 20e18.
         assertEq(_index(beacon), transform.toIndex(EXP_OVERFLOW), "index saturates at the domain edge");
 
         baseFn.setDelta(-5e18);
-        beacon.update("", abi.encode(_singleValueArray(0))); // z = 15e18
+        beacon.update("", abi.encode(toArray(0))); // z = 15e18
         assertLt(_index(beacon), transform.toIndex(EXP_OVERFLOW), "first opposite report moves the index");
     }
 
@@ -66,16 +74,16 @@ contract StandaloneBeaconTest is Test {
         MockBaseFn baseFn = new MockBaseFn(15e18);
         Bounded transform = new Bounded(0, 100e18, WAD); // zBounds = +-20e18
         StandaloneBeacon beacon =
-            new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, 50e18);
+            new StandaloneBeacon(new DecodingVerifier(), new MockPreprocessor(), baseFn, transform, 50e18);
 
         for (uint256 i = 0; i < 3; i++) {
-            beacon.update("", abi.encode(_singleValueArray(0)));
+            beacon.update("", abi.encode(toArray(0)));
         }
         uint256 saturated = _index(beacon);
         assertEq(saturated, transform.toIndex(20e18), "published index saturates at the sigmoid edge");
 
         baseFn.setDelta(-15e18);
-        beacon.update("", abi.encode(_singleValueArray(0))); // At z = 5e18 the sigmoid is about 0.9933.
+        beacon.update("", abi.encode(toArray(0))); // At z = 5e18 the sigmoid is about 0.9933.
         assertLt(_index(beacon), 99.5e18, "one opposite report must pull the index off the boundary");
     }
 
@@ -87,9 +95,9 @@ contract StandaloneBeaconTest is Test {
         // 15e18.
         uint256 seed = 99_999_999_999_810_000_000;
         StandaloneBeacon beacon =
-            new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, seed);
+            new StandaloneBeacon(new DecodingVerifier(), new MockPreprocessor(), baseFn, transform, seed);
 
-        beacon.update("", abi.encode(_singleValueArray(0))); // z = 20e18 - 5e18 = 15e18
+        beacon.update("", abi.encode(toArray(0))); // z = 20e18 - 5e18 = 15e18
         assertLt(_index(beacon), transform.toIndex(20e18), "first opposite report moves off the boundary");
     }
 
@@ -105,10 +113,10 @@ contract StandaloneBeaconTest is Test {
         Bounded transform = new Bounded(0, uint256(type(uint128).max), WAD);
         uint256 initialIndex = 2e38; // < uint128.max and a valid toZSpace input
         StandaloneBeacon beacon = new StandaloneBeacon(
-            new MockVerifier(), new MockPreprocessor(), new MockBaseFn(0), transform, initialIndex
+            new DecodingVerifier(), new MockPreprocessor(), new MockBaseFn(0), transform, initialIndex
         );
 
-        beacon.update("", abi.encode(_singleValueArray(0))); // neutral report, dz == 0
+        beacon.update("", abi.encode(toArray(0))); // neutral report, dz == 0
 
         uint256 index = _index(beacon);
         assertLe(index, uint256(type(uint128).max), "reachable output fits uint128");
@@ -121,9 +129,9 @@ contract StandaloneBeaconTest is Test {
         baseFn.setDriftCorrection(2e18);
         Unbounded transform = new Unbounded(WAD);
         StandaloneBeacon beacon =
-            new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, WAD);
+            new StandaloneBeacon(new DecodingVerifier(), new MockPreprocessor(), baseFn, transform, WAD);
 
-        beacon.update("", abi.encode(_singleValueArray(0)));
+        beacon.update("", abi.encode(toArray(0)));
 
         // z = dz - c = 5e18 - 2e18 = 3e18
         assertEq(_index(beacon), transform.toIndex(3e18), "unbounded index must reflect the corrected z");
@@ -136,9 +144,9 @@ contract StandaloneBeaconTest is Test {
         baseFn.setDriftCorrection(2e18);
         Bounded transform = new Bounded(0, 100e18, WAD);
         StandaloneBeacon beacon =
-            new StandaloneBeacon(new MockVerifier(), new MockPreprocessor(), baseFn, transform, 50e18);
+            new StandaloneBeacon(new DecodingVerifier(), new MockPreprocessor(), baseFn, transform, 50e18);
 
-        beacon.update("", abi.encode(_singleValueArray(0)));
+        beacon.update("", abi.encode(toArray(0)));
 
         // z = dz = 5e18 (correction not applied)
         assertEq(_index(beacon), transform.toIndex(5e18), "bounded index must reflect the raw z");
@@ -151,17 +159,6 @@ contract StandaloneBeaconTest is Test {
 
     function _index(StandaloneBeacon beacon) internal view returns (uint256 index) {
         (index,) = beacon.index();
-    }
-
-    function _singleValueArray(uint256 value) internal pure returns (uint256[] memory values) {
-        values = new uint256[](1);
-        values[0] = value;
-    }
-}
-
-contract MockVerifier is IVerifier {
-    function verify(bytes calldata, bytes calldata inputs) external pure returns (uint256[] memory measurement) {
-        measurement = abi.decode(inputs, (uint256[]));
     }
 }
 

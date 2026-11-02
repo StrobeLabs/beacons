@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import { Test } from "forge-std/Test.sol";
 import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 import { Unbounded } from "src/core/standalone/transforms/Unbounded.sol";
 import { EXP_OVERFLOW, EXP_UNDERFLOW } from "src/libraries/Constants.sol";
-import { UnboundedLimits } from "test/utils/TransformBounds.sol";
+import { BaseTest } from "test/BaseTest.sol";
 
-contract UnboundedFuzzTest is Test, UnboundedLimits {
+contract UnboundedFuzzTest is BaseTest {
     using FixedPointMathLib for *;
     using SafeCastLib for int256;
 

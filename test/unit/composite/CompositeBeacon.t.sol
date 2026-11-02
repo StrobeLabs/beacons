@@ -6,6 +6,7 @@ import { WeightedSum } from "src/core/composite/composers/WeightedSum.sol";
 import { IBeacon } from "src/interfaces/IBeacon.sol";
 import { ICompositeBeacon } from "src/interfaces/ICompositeBeacon.sol";
 import { WAD } from "src/libraries/Constants.sol";
+import { MockBeacon } from "../../mocks/MockBeacon.sol";
 import { CompositeBeaconFixture } from "../../utils/CompositeBeaconFixture.sol";
 
 contract CompositeBeaconTest is CompositeBeaconFixture {
@@ -31,11 +32,10 @@ contract CompositeBeaconTest is CompositeBeaconFixture {
     }
 
     function test_Index_UsesOldestConstituentUpdate() public {
-        // Use a literal timestamp. The IR optimizer can defer a block.timestamp read until after vm.warp.
-        uint256 t0 = 1_000_000;
+        uint256 t0 = START_TIME;
         vm.warp(t0);
-        MockMutableBeacon a = new MockMutableBeacon(100);
-        MockMutableBeacon b = new MockMutableBeacon(250);
+        MockBeacon a = new MockBeacon(100);
+        MockBeacon b = new MockBeacon(250);
         IBeacon[] memory refs = new IBeacon[](2);
         refs[0] = a;
         refs[1] = b;
@@ -63,21 +63,17 @@ contract CompositeBeaconTest is CompositeBeaconFixture {
     }
 
     function test_Index_ThreeLegs_StaleLegAgesTheBasket() public {
-        uint256 t0 = 1_000_000;
+        uint256 t0 = START_TIME;
         vm.warp(t0);
-        MockMutableBeacon a = new MockMutableBeacon(100);
-        MockMutableBeacon b = new MockMutableBeacon(100);
-        MockMutableBeacon c = new MockMutableBeacon(100);
+        MockBeacon a = new MockBeacon(100);
+        MockBeacon b = new MockBeacon(100);
+        MockBeacon c = new MockBeacon(100);
         IBeacon[] memory refs = new IBeacon[](3);
         refs[0] = a;
         refs[1] = b;
         refs[2] = c;
 
-        uint256[] memory weights = new uint256[](3);
-        weights[0] = WAD;
-        weights[1] = WAD;
-        weights[2] = WAD;
-        WeightedSum threeWay = new WeightedSum(weights);
+        WeightedSum threeWay = new WeightedSum(toArray(WAD, WAD, WAD));
         CompositeBeacon beacon = new CompositeBeacon(refs, threeWay, keeper);
 
         uint256 t1 = t0 + 1 hours;
@@ -123,8 +119,8 @@ contract CompositeBeaconTest is CompositeBeaconFixture {
 
     /// @dev Both hours use the keeper's sample of 350, even if a constituent changes before the average is read.
     function test_TwAvg_ExtrapolatesFromKeeperSampleNotLiveSpike() public {
-        MockMutableBeacon a = new MockMutableBeacon(100);
-        MockMutableBeacon b = new MockMutableBeacon(250);
+        MockBeacon a = new MockBeacon(100);
+        MockBeacon b = new MockBeacon(250);
         IBeacon[] memory refs = new IBeacon[](2);
         refs[0] = a;
         refs[1] = b;
@@ -145,30 +141,4 @@ contract CompositeBeaconTest is CompositeBeaconFixture {
         // Using the live price for the second hour would give an average of 50,300.
         assertEq(beacon.twAvg(2 hours), 350, "twAvg must not backfill the interval with a live constituent spike");
     }
-}
-
-/// @dev Updates the index and timestamp together when a test changes the value.
-contract MockMutableBeacon is IBeacon {
-    uint256 private _index;
-    uint256 private _updatedAt;
-
-    constructor(uint256 index_) {
-        _index = index_;
-        _updatedAt = block.timestamp;
-    }
-
-    function setIndex(uint256 index_) external {
-        _index = index_;
-        _updatedAt = block.timestamp;
-    }
-
-    function index() external view override returns (uint256, uint256) {
-        return (_index, _updatedAt);
-    }
-
-    function twAvg(uint32) external view override returns (uint256) {
-        return _index;
-    }
-
-    function increaseCardinalityCap(uint16) external pure override { }
 }
