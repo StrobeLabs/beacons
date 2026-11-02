@@ -7,17 +7,18 @@ import { BeaconRegistry } from "src/BeaconRegistry.sol";
 import { IBeacon } from "src/interfaces/IBeacon.sol";
 import { IBeaconRegistry } from "src/interfaces/IBeaconRegistry.sol";
 import { Test } from "forge-std/Test.sol";
+import { MockBeacon } from "../mocks/MockBeacon.sol";
 
 contract BeaconRegistryTest is Test {
     address internal owner = makeAddr("owner");
     address internal stranger = makeAddr("stranger");
 
     BeaconRegistry internal registry;
-    ToggleBeacon internal beacon;
+    MockBeacon internal beacon;
 
     function setUp() public {
         registry = new BeaconRegistry(owner);
-        beacon = new ToggleBeacon(1e18);
+        beacon = new MockBeacon(1e18);
     }
 
     function test_RegisterAndUnregister_HappyPath() public {
@@ -60,30 +61,4 @@ contract BeaconRegistryTest is Test {
 
         assertFalse(registry.isBeaconRegistered(IBeacon(address(beacon))));
     }
-}
-
-/// @dev After arm(), index() and twAvg() revert.
-contract ToggleBeacon is IBeacon {
-    uint256 private _index;
-    bool private _reverts;
-
-    constructor(uint256 index_) {
-        _index = index_;
-    }
-
-    function arm() external {
-        _reverts = true;
-    }
-
-    function index() external view override returns (uint256, uint256) {
-        require(!_reverts, "index reverts");
-        return (_index, block.timestamp);
-    }
-
-    function twAvg(uint32) external view override returns (uint256) {
-        require(!_reverts, "twAvg reverts");
-        return _index;
-    }
-
-    function increaseCardinalityCap(uint16) external pure override { }
 }

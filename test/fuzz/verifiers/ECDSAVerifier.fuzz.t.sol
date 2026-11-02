@@ -4,7 +4,6 @@ pragma solidity 0.8.30;
 import { ICallerBound } from "src/interfaces/ICallerBound.sol";
 import { ECDSAVerifier } from "src/verifiers/ECDSA/ECDSAVerifier.sol";
 import { ECDSAVerifierFixture } from "../../utils/ECDSAVerifierFixture.sol";
-import { signMeasurement } from "../../utils/Measurements.sol";
 
 contract ECDSAVerifierFuzzTest is ECDSAVerifierFixture {
     function testFuzz_verify(uint256[] calldata measurement1, uint256[] calldata measurement2) public {
@@ -23,15 +22,14 @@ contract ECDSAVerifierFuzzTest is ECDSAVerifierFixture {
         (, uint256 invalidSignerPk) = makeAddrAndKey(invalidSignerSeed);
         vm.assume(invalidSignerPk != signerPk);
 
-        (bytes memory signature, bytes memory inputs) =
-            signMeasurement(vm, verifier, invalidSignerPk, measurement, nonce);
+        (bytes memory signature, bytes memory inputs) = signMeasurement(verifier, invalidSignerPk, measurement, nonce);
 
         vm.expectRevert(ECDSAVerifier.InvalidSigner.selector);
         verifier.verify(signature, inputs);
     }
 
     function testFuzz_verify_Reverts_InvalidNonceOnReplay(uint256[] calldata measurement) public {
-        (bytes memory signature, bytes memory encodedInputs) = signMeasurement(vm, verifier, signerPk, measurement, 1);
+        (bytes memory signature, bytes memory encodedInputs) = signMeasurement(verifier, signerPk, measurement, 1);
 
         assertEq(verifier.verify(signature, encodedInputs), measurement);
 
@@ -40,7 +38,7 @@ contract ECDSAVerifierFuzzTest is ECDSAVerifierFixture {
     }
 
     function testFuzz_verify_Reverts_CrossContractReuse(uint256[] calldata measurement) public {
-        (bytes memory signature, bytes memory encodedInputs) = signMeasurement(vm, verifier, signerPk, measurement, 1);
+        (bytes memory signature, bytes memory encodedInputs) = signMeasurement(verifier, signerPk, measurement, 1);
 
         assertEq(verifier.verify(signature, encodedInputs), measurement);
 
@@ -63,8 +61,7 @@ contract ECDSAVerifierFuzzTest is ECDSAVerifierFixture {
     function test_verify_Reverts_WhenCallerIsNotAuthorized(uint256[] calldata measurement, uint256 nonce) public {
         ECDSAVerifier unboundVerifier = new ECDSAVerifier(signer, address(this));
 
-        (bytes memory signature, bytes memory inputs) =
-            signMeasurement(vm, unboundVerifier, signerPk, measurement, nonce);
+        (bytes memory signature, bytes memory inputs) = signMeasurement(unboundVerifier, signerPk, measurement, nonce);
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
         unboundVerifier.verify(signature, inputs);

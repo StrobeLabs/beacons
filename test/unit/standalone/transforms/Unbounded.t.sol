@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import { Test } from "forge-std/Test.sol";
 import { Unbounded } from "src/core/standalone/transforms/Unbounded.sol";
 import { EXP_OVERFLOW, EXP_UNDERFLOW, WAD } from "src/libraries/Constants.sol";
-import { UnboundedLimits } from "test/utils/TransformBounds.sol";
+import { BaseTest } from "test/utils/BaseTest.sol";
 
-contract UnboundedTest is Test, UnboundedLimits {
+contract UnboundedTest is BaseTest {
     function test_Reverts_ZeroInitialIndex() public {
         vm.expectRevert(Unbounded.InvalidInitialIndex.selector);
         new Unbounded(0);

@@ -1,29 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import { Test } from "forge-std/Test.sol";
-
 import { Dominance } from "src/core/group/groupfns/Dominance.sol";
 import { RelativeDominance } from "src/core/group/groupfns/RelativeDominance.sol";
 import { CGBM } from "src/core/standalone/basefns/CGBM.sol";
 import { DGBM } from "src/core/standalone/basefns/DGBM.sol";
 import { ICallerBound } from "src/interfaces/ICallerBound.sol";
 import { WAD as _WAD } from "src/libraries/Constants.sol";
+import { BaseTest } from "../utils/BaseTest.sol";
 
-contract ComponentBindingTest is Test {
+contract ComponentBindingTest is BaseTest {
     function test_dominance_Reverts_WhenCallerIsNotAuthorized() public {
-        Dominance groupFn = new Dominance(3, 0.1e18, _WAD / 2, _initialEma(), address(this));
+        Dominance groupFn = new Dominance(3, 0.1e18, _WAD / 2, toArray(_WAD, _WAD), address(this));
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
-        groupFn.zSpaceIndices(_oldZs(), _prediction());
+        groupFn.zSpaceIndices(_oldZs(), toArray(0.2e18, 0.3e18, 0.5e18));
     }
 
     function test_relativeDominance_Reverts_WhenCallerIsNotAuthorized() public {
         RelativeDominance groupFn =
-            new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, _initialEma(), _initialEma(), address(this));
+            new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, toArray(_WAD, _WAD), toArray(_WAD, _WAD), address(this));
 
         vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
-        groupFn.zSpaceIndices(_oldZs(), _prediction());
+        groupFn.zSpaceIndices(_oldZs(), toArray(0.2e18, 0.3e18, 0.5e18));
     }
 
     function test_bindableComponents_CanBeBoundExactlyOnce() public {
@@ -41,34 +40,21 @@ contract ComponentBindingTest is Test {
         vm.expectRevert(ICallerBound.AlreadyBound.selector);
         dgbm.bind(address(this));
 
-        Dominance dominance = new Dominance(3, 0.1e18, _WAD / 2, _initialEma(), address(this));
+        Dominance dominance = new Dominance(3, 0.1e18, _WAD / 2, toArray(_WAD, _WAD), address(this));
         dominance.bind(caller);
         assertEq(dominance.authorizedCaller(), caller);
         vm.expectRevert(ICallerBound.AlreadyBound.selector);
         dominance.bind(address(this));
 
         RelativeDominance relativeDominance =
-            new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, _initialEma(), _initialEma(), address(this));
+            new RelativeDominance(3, 0.1e18, 0.4e18, 0.8e18, toArray(_WAD, _WAD), toArray(_WAD, _WAD), address(this));
         relativeDominance.bind(caller);
         assertEq(relativeDominance.authorizedCaller(), caller);
         vm.expectRevert(ICallerBound.AlreadyBound.selector);
         relativeDominance.bind(address(this));
     }
 
-    function _initialEma() internal pure returns (uint256[] memory ema) {
-        ema = new uint256[](2);
-        ema[0] = _WAD;
-        ema[1] = _WAD;
-    }
-
     function _oldZs() internal pure returns (int256[] memory zs) {
         zs = new int256[](2);
-    }
-
-    function _prediction() internal pure returns (uint256[] memory prediction) {
-        prediction = new uint256[](3);
-        prediction[0] = 0.2e18;
-        prediction[1] = 0.3e18;
-        prediction[2] = 0.5e18;
     }
 }

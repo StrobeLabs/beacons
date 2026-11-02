@@ -2,13 +2,12 @@
 pragma solidity 0.8.30;
 
 import { IdentityBeacon } from "src/core/identity/IdentityBeacon.sol";
-import { Test } from "forge-std/Test.sol";
 import { DecodingVerifier } from "../../mocks/DecodingVerifier.sol";
-import { singleton } from "../../utils/Measurements.sol";
+import { BaseTest } from "../../utils/BaseTest.sol";
 
-contract IdentityBeaconTwapTest is Test {
+contract IdentityBeaconTwapTest is BaseTest {
     function test_Index_TracksLastAcceptedUpdate() public {
-        uint256 t0 = 1_000_000;
+        uint256 t0 = START_TIME;
         vm.warp(t0);
         IdentityBeacon beacon = new IdentityBeacon(new DecodingVerifier(), 100);
 
@@ -17,7 +16,7 @@ contract IdentityBeaconTwapTest is Test {
         assertEq(updatedAt, t0);
 
         vm.warp(t0 + 1 days);
-        beacon.update("", abi.encode(singleton(200)));
+        beacon.update("", abi.encode(toArray(200)));
 
         (index, updatedAt) = beacon.index();
         assertEq(index, 200);
@@ -25,13 +24,13 @@ contract IdentityBeaconTwapTest is Test {
     }
 
     function test_Twap_WeightsPreviousIndexOverElapsedInterval() public {
-        uint256 t0 = 1_000_000;
+        uint256 t0 = START_TIME;
         vm.warp(t0);
         IdentityBeacon beacon = new IdentityBeacon(new DecodingVerifier(), 100);
         beacon.increaseCardinalityCap(10);
 
         vm.warp(t0 + 1 days);
-        beacon.update("", abi.encode(singleton(200)));
+        beacon.update("", abi.encode(toArray(200)));
 
         vm.warp(t0 + 2 days);
 

@@ -1,17 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import { Test } from "forge-std/Test.sol";
 import { ECDSAVerifier } from "src/verifiers/ECDSA/ECDSAVerifier.sol";
-import { signMeasurement } from "./Measurements.sol";
+import { BaseTest } from "./BaseTest.sol";
 
-abstract contract ECDSAVerifierFixture is Test {
-    address public signer;
-    uint256 public signerPk;
+abstract contract ECDSAVerifierFixture is BaseTest {
     ECDSAVerifier public verifier;
 
     function setUp() public {
-        (signer, signerPk) = makeAddrAndKey("signer");
         verifier = new ECDSAVerifier(signer, address(this));
         verifier.bind(address(this));
     }
@@ -26,7 +22,7 @@ abstract contract ECDSAVerifierFixture is Test {
         internal
         returns (uint256[] memory)
     {
-        (bytes memory signature, bytes memory inputs) = signMeasurement(vm, target, pk, measurement, nonce);
+        (bytes memory signature, bytes memory inputs) = signMeasurement(target, pk, measurement, nonce);
         return target.verify(signature, inputs);
     }
 }

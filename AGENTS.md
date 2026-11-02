@@ -18,5 +18,7 @@ Use the `justfile` for local commands, `foundry.toml` for compiler and formatter
 - Forge fuzzes any test function that takes inputs. Put these tests in `test/fuzz/` and use the `.fuzz.t.sol` file
   suffix. End each suite's contract name with `FuzzTest` so CI includes it in the fuzz step.
 - Put reusable test doubles in `test/mocks/` and shared test setup in `test/utils/`. Keep fixtures free of test
-  functions. When a test checks who can sign or call a contract, show the signer and the binding in the test.
+  functions. Inherit `BaseTest` for the shared constants, accounts and helpers such as `signMeasurement` and `toArray`.
+  Declare test helpers and constants inside a contract, not at file level. When a test checks who can sign or call a
+  contract, show the signer and the binding in the test.
 - When testing an event, check its arguments and which contract emitted it.

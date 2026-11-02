@@ -7,12 +7,12 @@ import { Softmax } from "src/core/group/transforms/Softmax.sol";
 import { IGroupFn } from "src/interfaces/IGroupFn.sol";
 import { IMemberBeacon } from "src/interfaces/IMemberBeacon.sol";
 import { Q96, WAD } from "src/libraries/Constants.sol";
-import { Test } from "forge-std/Test.sol";
 import { DecodingVerifier } from "../../mocks/DecodingVerifier.sol";
+import { BaseTest } from "../../utils/BaseTest.sol";
 
-contract GroupManagerTest is Test {
+contract GroupManagerTest is BaseTest {
     function test_MemberBeacon_Index_TracksLastAcceptedUpdate() public {
-        uint256 t0 = 1_000_000;
+        uint256 t0 = START_TIME;
         vm.warp(t0);
 
         Softmax transform = new Softmax(WAD, Q96);
@@ -33,7 +33,7 @@ contract GroupManagerTest is Test {
         }
 
         vm.warp(t0 + 1 days);
-        manager.update("", abi.encode(_predictionArray(3)));
+        manager.update("", abi.encode(new uint256[](3)));
 
         for (uint256 i = 0; i < beacons.length; i++) {
             (, uint256 updatedAt) = beacons[i].index();
@@ -53,7 +53,7 @@ contract GroupManagerTest is Test {
             new GroupManager(initialIndices, new DecodingVerifier(), new ConstantGroupFn(), transform);
 
         IMemberBeacon[] memory beacons = manager.memberBeacons();
-        manager.update("", abi.encode(_predictionArray(3)));
+        manager.update("", abi.encode(new uint256[](3)));
 
         for (uint256 i = 0; i < beacons.length; i++) {
             (uint256 index,) = beacons[i].index();
@@ -73,7 +73,7 @@ contract GroupManagerTest is Test {
             new GroupManager(initialIndices, new DecodingVerifier(), new ConstantGroupFn(), transform);
 
         IMemberBeacon[] memory beacons = manager.memberBeacons();
-        manager.update("", abi.encode(_predictionArray(3)));
+        manager.update("", abi.encode(new uint256[](3)));
 
         for (uint256 i = 0; i < beacons.length; i++) {
             (uint256 index,) = beacons[i].index();
@@ -86,8 +86,4 @@ contract ConstantGroupFn is IGroupFn {
     function zSpaceIndices(int256[] memory oldZSpaceIndices, uint256[] memory) external pure returns (int256[] memory) {
         return oldZSpaceIndices;
     }
-}
-
-function _predictionArray(uint256 length) pure returns (uint256[] memory values) {
-    values = new uint256[](length);
 }
