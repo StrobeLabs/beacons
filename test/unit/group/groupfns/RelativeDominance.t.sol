@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+pragma solidity 0.8.30;
+
+import { RelativeDominance } from "src/core/group/groupfns/RelativeDominance.sol";
+import { ICallerBound } from "src/interfaces/ICallerBound.sol";
+import { BaseTest } from "../../../BaseTest.sol";
+
+/// @notice Both accumulators use each relevant class's unconditional prediction score.
+contract RelativeDominanceTest is BaseTest {
+    uint256 internal constant _ALPHA = 0.1e18;
+    uint256 internal constant _DECAY_FAST = 0.9e18;
+    uint256 internal constant _DECAY_SLOW = 0.99e18;
+
+    function _newBound() internal returns (RelativeDominance rd) {
+        rd = new RelativeDominance(
+            3, _ALPHA, _DECAY_FAST, _DECAY_SLOW, new uint256[](2), new uint256[](2), address(this)
+        );
+        rd.bind(address(this));
+    }
+
+    function test_Observation_IsUnconditional() public {
+        RelativeDominance rd = _newBound();
+
+        rd.zSpaceIndices(new int256[](2), toArray(0.8e18, 0.14e18, 0.06e18));
+
+        // Both accumulators start at zero, so their first values equal the class scores.
+        assertEq(rd.mFast(0), 0.14e18, "mFast A must equal raw 0.14, not 0.14 * 0.2");
+        assertEq(rd.mFast(1), 0.06e18, "mFast B must equal raw 0.06, not 0.06 * 0.2");
+        assertEq(rd.mSlow(0), 0.14e18, "mSlow A must equal raw 0.14, not 0.14 * 0.2");
+        assertEq(rd.mSlow(1), 0.06e18, "mSlow B must equal raw 0.06, not 0.06 * 0.2");
+    }
+
+    /// @dev Class scores of 0.14 and 0.06 give equal relative indices when both accumulators start at steady state.
+    function test_StationaryDistribution_ProducesEqualIndices() public {
+        // The steady-state accumulator is mean / (1 - decay). The two horizons here are 10 and 100 reports.
+        uint256[] memory initFast = new uint256[](2);
+        (initFast[0], initFast[1]) = (1.4e18, 0.6e18);
+        uint256[] memory initSlow = new uint256[](2);
+        (initSlow[0], initSlow[1]) = (14e18, 6e18);
+
+        RelativeDominance rd =
+            new RelativeDominance(3, _ALPHA, _DECAY_FAST, _DECAY_SLOW, initFast, initSlow, address(this));
+        rd.bind(address(this));
+
+        int256[] memory z = rd.zSpaceIndices(new int256[](2), toArray(0.8e18, 0.14e18, 0.06e18));
+        assertEq(z[0], z[1], "stationary distribution must produce equal relative indices");
+    }
+
+    /// @dev With slow decay equal to one, a constant nonzero score has no finite steady-state accumulator.
+    function test_Constructor_RevertsOnDecaySlowEqualWad() public {
+        vm.expectRevert(RelativeDominance.InvalidDecaySlow.selector);
+        new RelativeDominance(3, _ALPHA, _DECAY_FAST, 1e18, new uint256[](2), new uint256[](2), address(this));
+    }
+
+    function test_ZSpaceIndices_RevertsWhenCallerUnauthorized() public {
+        RelativeDominance rd = new RelativeDominance(
+            3, _ALPHA, _DECAY_FAST, _DECAY_SLOW, new uint256[](2), new uint256[](2), address(this)
+        );
+
+        vm.expectRevert(ICallerBound.UnauthorizedCaller.selector);
+        rd.zSpaceIndices(new int256[](2), toArray(0.8e18, 0.14e18, 0.06e18));
+    }
+}
