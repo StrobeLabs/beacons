@@ -1,25 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 
-import {IPreprocessor} from "../../../interfaces/IPreprocessor.sol";
-import {BasePreprocessor} from "./base/BasePreprocessor.sol";
+import { IPreprocessor } from "../../../interfaces/IPreprocessor.sol";
+
+import { BasePreprocessor } from "./base/BasePreprocessor.sol";
 
 /// @title Identity
-/// @notice A preprocessor that returns the measurement scaled by WAD.
-/// @dev The measurement array should be of length 1 where:
-///      measurement[0] = measurement scaled by `MEASUREMENT_SCALE`
+/// @notice Converts one measurement from its input scale to WAD.
 contract Identity is BasePreprocessor {
-    constructor(uint256 measurementScale) BasePreprocessor(measurementScale, 1) {}
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Sets the input scale.
+    /// @param measurementScale The measurement value representing one before WAD normalization.
+    constructor(uint256 measurementScale) BasePreprocessor(measurementScale, 1) { }
+
+    /*//////////////////////////////////////////////////////////////////////////
+                               COMPONENT INTERFACE
+    //////////////////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IPreprocessor
-    function calcPrediction(uint256[] memory measurement) external view returns (uint256) {
-        if (measurement.length != MEASUREMENT_LENGTH) revert InvalidMeasurementLength();
+    function calcPrediction(uint256[] memory measurement) external view override returns (uint256) {
+        require(measurement.length == _MEASUREMENT_LENGTH, InvalidMeasurementLength());
 
         uint256 m = measurement[0];
-        if (m > MAX_MEASUREMENT) revert InvalidMeasurement();
+        require(m <= _MAX_MEASUREMENT, InvalidMeasurement());
 
-        return FixedPointMathLib.divWad(measurement[0], MEASUREMENT_SCALE);
+        return FixedPointMathLib.divWad(measurement[0], _MEASUREMENT_SCALE);
     }
 }

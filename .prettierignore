@@ -1,0 +1,19 @@
+# directories
+broadcast/
+cache/
+coverage
+docs/
+lib/
+node_modules/
+out/
+out-*/
+
+# files
+*.sol
+LICENSE.md
+package-lock.json
+pnpm-lock.yaml
+
+# Beacon grapher build and outputs
+tools/beacon-grapher/target/
+tools/beacon-grapher/output/

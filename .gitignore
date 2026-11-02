@@ -16,3 +16,8 @@ docs/
 # Beacon grapher build and outputs
 tools/beacon-grapher/target/
 tools/beacon-grapher/output/
+
+# Development tooling
+node_modules/
+.prettiercache
+.solhintcache

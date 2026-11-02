@@ -2,30 +2,30 @@
 pragma solidity 0.8.30;
 
 /// @title ICallerBound
-/// @notice Interface for mutable implementation components that must be bound to exactly one caller.
+/// @notice Lets a designated binder choose the caller for a component once.
 interface ICallerBound {
-    /// @notice Thrown when a mutating function is called by an account other than the authorized caller.
+    /// @notice The caller lacks permission to update this component.
     error UnauthorizedCaller();
 
-    /// @notice Thrown when attempting to bind a component that has already been bound.
+    /// @notice The component already has an authorized caller.
     error AlreadyBound();
 
-    /// @notice Thrown when attempting to bind a component to the zero address.
+    /// @notice The proposed caller is the zero address.
     error InvalidAuthorizedCaller();
 
-    /// @notice Thrown when bind() is called by an account other than the binder.
+    /// @notice Only the binder can call bind().
     error UnauthorizedBinder();
 
-    /// @notice Thrown when the binder is the zero address at construction.
+    /// @notice The constructor received the zero address as binder.
     error InvalidBinder();
 
-    /// @notice Binds the component to exactly one caller. Only callable by the immutable binder, which
-    ///         prevents a third party from front-running the binding of a not-yet-composed component.
-    /// @param caller The only address allowed to invoke mutating entrypoints.
+    /// @notice Permanently authorizes one caller to update the component. Only the immutable binder may call this
+    /// function, so a third party cannot claim an unbound component.
+    /// @param caller The only address allowed to update the component.
     function bind(address caller) external;
 
-    /// @notice Returns the address allowed to invoke mutating entrypoints.
-    /// @return caller The authorized caller.
+    /// @notice Returns the address allowed to update the component.
+    /// @return caller The authorized caller, or zero before binding.
     function authorizedCaller() external view returns (address caller);
 
     /// @notice Returns the address permitted to call bind().

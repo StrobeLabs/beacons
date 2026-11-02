@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/src/utils/SafeCastLib.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
+import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 
-import {IGroupTransform} from "../../../interfaces/IGroupTransform.sol";
-import {EXP_OVERFLOW, INT_WAD, WAD} from "../../../libraries/Constants.sol";
-import {BaseGroupTransform} from "./base/BaseGroupTransform.sol";
+import { IGroupTransform } from "../../../interfaces/IGroupTransform.sol";
+
+import { EXP_OVERFLOW, INT_WAD, WAD } from "../../../libraries/Constants.sol";
+
+import { BaseGroupTransform } from "./base/BaseGroupTransform.sol";
 
 /// @title GMNormalize
-/// @notice A group transform that converts a set of z-space indices into a set of index values where the geometric mean
-///         of the outputs equals 1.
+/// @notice Converts z-space values to indices whose geometric mean equals the index scale, up to rounding.
 contract GMNormalize is BaseGroupTransform {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
@@ -18,16 +19,26 @@ contract GMNormalize is BaseGroupTransform {
     /// @notice Thrown when any index is zero.
     error InvalidIndex();
 
-    constructor(uint256 indexScale) BaseGroupTransform(indexScale) {}
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Sets the target geometric mean of the published indices.
+    /// @param indexScale The scale of published group indices.
+    constructor(uint256 indexScale) BaseGroupTransform(indexScale) { }
+
+    /*//////////////////////////////////////////////////////////////////////////
+                               COMPONENT INTERFACE
+    //////////////////////////////////////////////////////////////////////////*/
 
     /// @inheritdoc IGroupTransform
-    function toIndices(int256[] memory zSpaceIndices) external view returns (uint256[] memory) {
+    function toIndices(int256[] memory zSpaceIndices) external view override returns (uint256[] memory) {
         uint256 n = zSpaceIndices.length;
-        if (n == 0) revert EmptyZSpaceArray();
+        require(n != 0, EmptyZSpaceArray());
         uint256[] memory indices = new uint256[](n);
 
         if (n == 1) {
-            indices[0] = INDEX_SCALE;
+            indices[0] = _INDEX_SCALE;
             return indices;
         }
 
@@ -37,7 +48,7 @@ contract GMNormalize is BaseGroupTransform {
         }
         int256 zMean = zSum / n.toInt256();
 
-        // center each value around the mean and track the largest magnitude
+        // Center the inputs before exponentiation.
         int256 maxAbs;
         int256[] memory centered = new int256[](n);
         for (uint256 i = 0; i < n; i++) {
@@ -47,36 +58,34 @@ contract GMNormalize is BaseGroupTransform {
             if (a > maxAbs) maxAbs = a;
         }
 
-        // if dispersion exceeds the exp-safe range, scale ALL centered values down proportionally.
-        // scaling preserves the zero-sum of the centered vector, so the geometric mean of the outputs
-        // stays INDEX_SCALE; clamping each value independently would break that invariant.
+        // Use one scale factor to bring every exponent into range. Their sum stays zero up to rounding,
+        // so the output indices retain the target geometric mean.
         int256 scale = maxAbs > EXP_OVERFLOW ? EXP_OVERFLOW.sDivWad(maxAbs) : INT_WAD;
 
         for (uint256 i = 0; i < n; i++) {
-            // index = e^(scale * centered)
-            indices[i] = centered[i].sMulWad(scale).expWad().toUint256().mulDiv(INDEX_SCALE, WAD);
+            indices[i] = centered[i].sMulWad(scale).expWad().toUint256().mulDiv(_INDEX_SCALE, WAD);
         }
 
         return indices;
     }
 
     /// @inheritdoc IGroupTransform
-    function toZSpaceIndices(uint256[] memory indices) external view returns (int256[] memory zSpaceIndices) {
+    function toZSpaceIndices(uint256[] memory indices) external view override returns (int256[] memory zSpaceIndices) {
         uint256 n = indices.length;
-        if (n == 0) revert EmptyZSpaceArray();
+        require(n != 0, EmptyZSpaceArray());
 
         zSpaceIndices = new int256[](n);
 
         if (n == 1) {
-            if (indices[0] == 0) revert InvalidIndex();
+            require(indices[0] != 0, InvalidIndex());
             return zSpaceIndices;
         }
 
         int256 zSum;
         for (uint256 i = 0; i < n; i++) {
             uint256 index = indices[i];
-            if (index == 0) revert InvalidIndex();
-            int256 z = index.divWad(INDEX_SCALE).toInt256().lnWad();
+            require(index != 0, InvalidIndex());
+            int256 z = index.divWad(_INDEX_SCALE).toInt256().lnWad();
             zSpaceIndices[i] = z;
             zSum += z;
         }

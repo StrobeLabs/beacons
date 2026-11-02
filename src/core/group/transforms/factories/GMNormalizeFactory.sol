@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {GMNormalize} from "../GMNormalize.sol";
+import { GMNormalize } from "../GMNormalize.sol";
 
 /// @title GMNormalizeFactory
-/// @notice A factory for creating GMNormalize group transform instances.
+/// @notice Deploys GMNormalize contracts.
 contract GMNormalizeFactory {
-    /// @notice Creates a new GMNormalize group transform.
-    /// @param indexScale The index scale parameter.
-    /// @return groupTransform The newly created GMNormalize instance.
+    /// @notice Deploys a GMNormalize.
+    /// @param indexScale The scale of the published indices.
+    /// @return groupTransform The deployed GMNormalize.
     function createGroupTransform(uint256 indexScale) external returns (GMNormalize) {
         return new GMNormalize(indexScale);
     }

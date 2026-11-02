@@ -1,30 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {CompositeBeaconFactory} from "../src/core/composite/CompositeBeaconFactory.sol";
-import {WeightedSumFactory} from "../src/core/composite/composers/factories/WeightedSumFactory.sol";
-import {GroupManagerFactory} from "../src/core/group/GroupManagerFactory.sol";
-import {ContinuousAllocationFactory} from "../src/core/group/groupfns/factories/ContinuousAllocationFactory.sol";
-import {DiscreteAllocationFactory} from "../src/core/group/groupfns/factories/DiscreteAllocationFactory.sol";
-import {DominanceFactory} from "../src/core/group/groupfns/factories/DominanceFactory.sol";
-import {RelativeDominanceFactory} from "../src/core/group/groupfns/factories/RelativeDominanceFactory.sol";
-import {GMNormalizeFactory} from "../src/core/group/transforms/factories/GMNormalizeFactory.sol";
-import {SoftmaxFactory} from "../src/core/group/transforms/factories/SoftmaxFactory.sol";
-import {IdentityBeaconFactory} from "../src/core/identity/IdentityBeaconFactory.sol";
-import {StandaloneBeaconFactory} from "../src/core/standalone/StandaloneBeaconFactory.sol";
-import {CGBMFactory} from "../src/core/standalone/basefns/factories/CGBMFactory.sol";
-import {DGBMFactory} from "../src/core/standalone/basefns/factories/DGBMFactory.sol";
-import {ArgmaxFactory} from "../src/core/standalone/preprocessors/factories/ArgmaxFactory.sol";
+// solhint-disable no-console
+
+import { CompositeBeaconFactory } from "../src/core/composite/CompositeBeaconFactory.sol";
+import { WeightedSumFactory } from "../src/core/composite/composers/factories/WeightedSumFactory.sol";
+import { GroupManagerFactory } from "../src/core/group/GroupManagerFactory.sol";
+import { ContinuousAllocationFactory } from "../src/core/group/groupfns/factories/ContinuousAllocationFactory.sol";
+import { DiscreteAllocationFactory } from "../src/core/group/groupfns/factories/DiscreteAllocationFactory.sol";
+import { DominanceFactory } from "../src/core/group/groupfns/factories/DominanceFactory.sol";
+import { RelativeDominanceFactory } from "../src/core/group/groupfns/factories/RelativeDominanceFactory.sol";
+import { GMNormalizeFactory } from "../src/core/group/transforms/factories/GMNormalizeFactory.sol";
+import { SoftmaxFactory } from "../src/core/group/transforms/factories/SoftmaxFactory.sol";
+import { IdentityBeaconFactory } from "../src/core/identity/IdentityBeaconFactory.sol";
+import { StandaloneBeaconFactory } from "../src/core/standalone/StandaloneBeaconFactory.sol";
+import { CGBMFactory } from "../src/core/standalone/basefns/factories/CGBMFactory.sol";
+import { DGBMFactory } from "../src/core/standalone/basefns/factories/DGBMFactory.sol";
+import { ArgmaxFactory } from "../src/core/standalone/preprocessors/factories/ArgmaxFactory.sol";
 import {
     IdentityPreprocessorFactory
 } from "../src/core/standalone/preprocessors/factories/IdentityPreprocessorFactory.sol";
-import {TernaryToBinaryFactory} from "../src/core/standalone/preprocessors/factories/TernaryToBinaryFactory.sol";
-import {ThresholdFactory} from "../src/core/standalone/preprocessors/factories/ThresholdFactory.sol";
-import {BoundedFactory} from "../src/core/standalone/transforms/factories/BoundedFactory.sol";
-import {UnboundedFactory} from "../src/core/standalone/transforms/factories/UnboundedFactory.sol";
-import {ECDSAVerifierFactory} from "../src/verifiers/ECDSA/ECDSAVerifierFactory.sol";
-import {Script} from "forge-std/Script.sol";
-import {console} from "forge-std/console.sol";
+import { TernaryToBinaryFactory } from "../src/core/standalone/preprocessors/factories/TernaryToBinaryFactory.sol";
+import { ThresholdFactory } from "../src/core/standalone/preprocessors/factories/ThresholdFactory.sol";
+import { BoundedFactory } from "../src/core/standalone/transforms/factories/BoundedFactory.sol";
+import { UnboundedFactory } from "../src/core/standalone/transforms/factories/UnboundedFactory.sol";
+import { ECDSAVerifierFactory } from "../src/verifiers/ECDSA/ECDSAVerifierFactory.sol";
+import { Script } from "forge-std/Script.sol";
+import { console } from "forge-std/console.sol";
 
 contract DeployFactories is Script {
     function run() public {
@@ -43,7 +45,7 @@ contract DeployFactories is Script {
         TernaryToBinaryFactory ttbf = new TernaryToBinaryFactory();
         console.log("TernaryToBinaryFactory:", address(ttbf));
 
-        // BaseFn factories
+        // Base function factories
         CGBMFactory cgbmf = new CGBMFactory();
         console.log("CGBMFactory:", address(cgbmf));
 
@@ -61,7 +63,7 @@ contract DeployFactories is Script {
         WeightedSumFactory wsf = new WeightedSumFactory();
         console.log("WeightedSumFactory:", address(wsf));
 
-        // GroupFn factories
+        // Group function factories
         DominanceFactory df = new DominanceFactory();
         console.log("DominanceFactory:", address(df));
 
@@ -74,7 +76,7 @@ contract DeployFactories is Script {
         DiscreteAllocationFactory daf = new DiscreteAllocationFactory();
         console.log("DiscreteAllocationFactory:", address(daf));
 
-        // GroupTransform factories
+        // Group transform factories
         SoftmaxFactory sf = new SoftmaxFactory();
         console.log("SoftmaxFactory:", address(sf));
 

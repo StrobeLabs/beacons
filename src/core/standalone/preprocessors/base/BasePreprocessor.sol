@@ -1,30 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IPreprocessor} from "../../../../interfaces/IPreprocessor.sol";
-import {WAD} from "../../../../libraries/Constants.sol";
+import { IPreprocessor } from "../../../../interfaces/IPreprocessor.sol";
+
+import { WAD } from "../../../../libraries/Constants.sol";
 
 /// @title BasePreprocessor
-/// @notice A base preprocessor that contains common information for preprocessors.
+/// @notice Stores the input scale and expected array length for preprocessors.
 abstract contract BasePreprocessor is IPreprocessor {
-    uint256 internal constant MAX_MEASUREMENT_SCALE = type(uint256).max / WAD;
-    uint256 internal constant MAX_MEASUREMENT = type(uint256).max / WAD;
-    uint256 internal immutable MEASUREMENT_SCALE;
-    uint256 internal immutable MEASUREMENT_LENGTH;
+    uint256 internal constant _MAX_MEASUREMENT_SCALE = type(uint256).max / WAD;
+    uint256 internal constant _MAX_MEASUREMENT = type(uint256).max / WAD;
+    /// @dev The raw measurement value corresponding to one.
+    uint256 internal immutable _MEASUREMENT_SCALE;
+    /// @dev Expected input length. Zero allows variable lengths.
+    uint256 internal immutable _MEASUREMENT_LENGTH;
 
-    constructor(uint256 _measurementScale, uint256 _measurementLength) {
-        if (_measurementScale == 0 || _measurementScale > type(uint256).max / WAD) revert InvalidMeasurementScale();
-        MEASUREMENT_SCALE = _measurementScale;
-        MEASUREMENT_LENGTH = _measurementLength;
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Sets the input scale and expected length.
+    /// @param measurementScale_ The measurement value representing one before WAD normalization.
+    /// @param measurementLength_ Expected array length, or zero for variable lengths.
+    constructor(uint256 measurementScale_, uint256 measurementLength_) {
+        require(measurementScale_ != 0 && measurementScale_ <= type(uint256).max / WAD, InvalidMeasurementScale());
+        _MEASUREMENT_SCALE = measurementScale_;
+        _MEASUREMENT_LENGTH = measurementLength_;
+    }
+
+    /*//////////////////////////////////////////////////////////////////////////
+                               COMPONENT INTERFACE
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @inheritdoc IPreprocessor
+    function measurementScale() external view override returns (uint256) {
+        return _MEASUREMENT_SCALE;
     }
 
     /// @inheritdoc IPreprocessor
-    function measurementScale() external view returns (uint256) {
-        return MEASUREMENT_SCALE;
-    }
-
-    /// @inheritdoc IPreprocessor
-    function measurementLength() external view returns (uint256) {
-        return MEASUREMENT_LENGTH;
+    function measurementLength() external view override returns (uint256) {
+        return _MEASUREMENT_LENGTH;
     }
 }

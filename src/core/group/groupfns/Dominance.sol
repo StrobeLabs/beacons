@@ -1,49 +1,65 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {FixedPointMathLib} from "solady/src/utils/FixedPointMathLib.sol";
-import {SafeCastLib} from "solady/src/utils/SafeCastLib.sol";
+import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
+import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 
-import {IGroupFn} from "../../../interfaces/IGroupFn.sol";
-import {WAD} from "../../../libraries/Constants.sol";
-import {CallerBound} from "../../base/CallerBound.sol";
+import { IGroupFn } from "../../../interfaces/IGroupFn.sol";
+
+import { WAD } from "../../../libraries/Constants.sol";
+
+import { CallerBound } from "../../base/CallerBound.sol";
 
 /// @title Dominance
-/// @notice A group function that calculates z-space indices using raw dominance factors.
-/// @dev The prediction array should be at least 2 elements long. Each element should be scaled by WAD. The irrelevant
-///      class is treated as the 0th index.
+/// @notice Computes the log of each relevant class's decayed score plus its prior mass.
+/// @dev Predictions contain at least two WAD-scaled scores. The first score belongs to the irrelevant class.
 contract Dominance is CallerBound, IGroupFn {
     using FixedPointMathLib for *;
     using SafeCastLib for *;
 
-    /// @notice Thrown when the number of classes < 2.
+    /// @notice The prediction needs at least two classes.
     error InvalidNumClasses();
-    /// @notice Thrown when alpha == 0.
+    /// @notice alpha must be nonzero.
     error InvalidAlpha();
-    /// @notice Thrown when decay > WAD.
+    /// @notice Decay must be at most WAD.
     error InvalidDecay();
-    /// @notice Thrown when the initial EMA length does not match the number of relevant classes.
+    /// @notice Each relevant class needs one initial accumulator.
     error InvalidInitialEMA();
 
     /// @notice The number of classes in predictions.
     uint256 public immutable NUM_CLASSES;
-    /// @notice The number of relevant classes in the family.
+    /// @notice The class count excluding the irrelevant class.
     uint256 public immutable NUM_RELEVANT_CLASSES;
-    /// @notice Pseudocount (prior mass). Scaled by WAD.
+    /// @notice Prior mass per relevant class, scaled by WAD.
     uint256 public immutable ALPHA;
-    /// @notice Decay factor. Scaled by WAD.
+    /// @notice Decay factor, scaled by WAD.
     uint256 public immutable DECAY;
 
-    /// @notice EMA state for each relevant class. Scaled by WAD.
+    /// @notice EMA state for each relevant class, scaled by WAD.
     uint256[] public ema;
 
-    /// @dev alpha, decay, initialEMA are scaled by WAD. `binder` is the only address allowed to call bind().
-    constructor(uint256 numClasses, uint256 alpha, uint256 decay, uint256[] memory initialEma, address binder)
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Seeds the accumulator for each relevant class.
+    /// @param numClasses The total number of classes, including the irrelevant class at index zero.
+    /// @param alpha The nonzero prior mass added to each class, scaled by 1e18.
+    /// @param decay The fraction of prior state to retain per accepted report, scaled by 1e18.
+    /// @param initialEma The initial relevant-class accumulator values, scaled by 1e18.
+    /// @param binder The address permitted to bind this component to its parent.
+    constructor(
+        uint256 numClasses,
+        uint256 alpha,
+        uint256 decay,
+        uint256[] memory initialEma,
+        address binder
+    )
         CallerBound(binder)
     {
-        if (numClasses < 2) revert InvalidNumClasses();
-        if (alpha == 0) revert InvalidAlpha();
-        if (decay > WAD) revert InvalidDecay();
+        require(numClasses >= 2, InvalidNumClasses());
+        require(alpha != 0, InvalidAlpha());
+        require(decay <= WAD, InvalidDecay());
 
         NUM_CLASSES = numClasses;
         NUM_RELEVANT_CLASSES = numClasses - 1;
@@ -51,27 +67,33 @@ contract Dominance is CallerBound, IGroupFn {
         DECAY = decay;
 
         ema = initialEma;
-        if (ema.length != NUM_RELEVANT_CLASSES) revert InvalidInitialEMA();
+        require(ema.length == NUM_RELEVANT_CLASSES, InvalidInitialEMA());
     }
 
+    /*//////////////////////////////////////////////////////////////////////////
+                               COMPONENT INTERFACE
+    //////////////////////////////////////////////////////////////////////////*/
+
     /// @inheritdoc IGroupFn
-    function zSpaceIndices(int256[] memory oldZSpaceIndices, uint256[] memory prediction)
+    function zSpaceIndices(
+        int256[] memory oldZSpaceIndices,
+        uint256[] memory prediction
+    )
         external
+        override
         returns (int256[] memory)
     {
         _checkAuthorizedCaller();
 
-        if (prediction.length != NUM_CLASSES) revert InvalidPredictionLength();
+        require(prediction.length == NUM_CLASSES, InvalidPredictionLength());
 
         for (uint256 i = 0; i < NUM_RELEVANT_CLASSES; i++) {
-            // observation = unconditional class score (index 0 is the irrelevant class)
+            // Each class score already includes its share of the total prediction.
             uint256 observation = prediction[i + 1];
 
-            // newM = decay * m + observation
             uint256 newEma = DECAY.mulWad(ema[i]) + observation;
             ema[i] = newEma;
 
-            // z-space index = ln(newEma + ALPHA)
             oldZSpaceIndices[i] = (newEma + ALPHA).toInt256().lnWad();
         }
         return oldZSpaceIndices;

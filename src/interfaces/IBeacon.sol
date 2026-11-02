@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {ITwAvg} from "./ITwAvg.sol";
+import { ITwAvg } from "./ITwAvg.sol";
 
 /// @title IBeacon
-/// @notice Interface that all beacons implement.
+/// @notice Publishes an index, its update time, and a time-weighted average.
 interface IBeacon is ITwAvg {
-    /// @notice Emitted when the beacon's index is updated.
+    /// @notice The beacon has published an index update.
     /// @param index The new value of the index.
     event IndexUpdated(uint256 index);
 
-    /// @notice Returns the beacon's current index value along with the timestamp of its last accepted update.
+    /// @notice Returns the current index and its on-chain update time.
+    /// @dev Beacon configuration sets the index scale. PerpCity consumers expect a scale of 2^96.
+    /// The underlying measurement can predate the on-chain update.
     /// @return index The current index value.
-    /// @return updatedAt Timestamp at which the index was last updated.
+    /// @return updatedAt The on-chain update timestamp.
     function index() external view returns (uint256 index, uint256 updatedAt);
 }

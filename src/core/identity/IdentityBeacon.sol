@@ -1,52 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 pragma solidity 0.8.30;
 
-import {IBeacon} from "../../interfaces/IBeacon.sol";
-import {IProofUpdatable} from "../../interfaces/IProofUpdatable.sol";
-import {ITwAvg} from "../../interfaces/ITwAvg.sol";
-import {IVerifier} from "../../interfaces/IVerifier.sol";
-import {TwAvg} from "../../libraries/TwAvg.sol";
+import { IBeacon } from "../../interfaces/IBeacon.sol";
+import { IProofUpdatable } from "../../interfaces/IProofUpdatable.sol";
+import { ITwAvg } from "../../interfaces/ITwAvg.sol";
+import { IVerifier } from "../../interfaces/IVerifier.sol";
+
+import { TwAvg } from "../../libraries/TwAvg.sol";
 
 /// @title IdentityBeacon
-/// @notice A beacon that directly stores verified data as its index.
+/// @notice Uses a single verified measurement as its index.
 contract IdentityBeacon is IBeacon, IProofUpdatable {
     using TwAvg for TwAvg.State;
 
-    /// @notice Thrown when the length of the data array returned by the verifier is not 1.
+    /// @notice The verifier must return exactly one measurement.
     error InvalidDataLength();
 
-    IVerifier private immutable VERIFIER;
+    /// @dev Verifies the measurement submitted to update().
+    IVerifier private immutable _VERIFIER;
 
+    /// @dev The last published index in the configured index scale.
     uint256 private _index;
+    /// @dev Timestamp of the last accepted update, initialized at deployment.
     uint256 private _updatedAt;
+    /// @dev Circular observation buffer and cumulative time-weighted values.
     TwAvg.State private _twAvgState;
 
-    constructor(IVerifier _verifier, uint256 _initialIndex) {
-        VERIFIER = _verifier;
-        _index = _initialIndex;
+    /*//////////////////////////////////////////////////////////////////////////
+                                   CONSTRUCTOR
+    //////////////////////////////////////////////////////////////////////////*/
+
+    /// @notice Sets the initial index and starts its observation history.
+    /// @dev If the verifier uses caller binding, its binder must bind it to this beacon before the first update.
+    /// @param verifier_ The verifier that authenticates measurements for this beacon.
+    /// @param initialIndex The creator-supplied initial index, using the consumer's index scale.
+    constructor(IVerifier verifier_, uint256 initialIndex) {
+        _VERIFIER = verifier_;
+        _index = initialIndex;
         _updatedAt = block.timestamp;
         _twAvgState.initialize(uint32(block.timestamp));
-        // the verifier is CallerBound; the deployer (its binder) must bind it to this beacon after
-        // construction before update() can be called.
     }
 
+    /*//////////////////////////////////////////////////////////////////////////
+                                 BEACON INTERFACE
+    //////////////////////////////////////////////////////////////////////////*/
+
     /// @inheritdoc IBeacon
-    function index() external view returns (uint256 index_, uint256 updatedAt) {
+    function index() external view override returns (uint256 index_, uint256 updatedAt) {
         return (_index, _updatedAt);
     }
 
     /// @inheritdoc IProofUpdatable
-    function verifier() external view returns (IVerifier) {
-        return VERIFIER;
+    function verifier() external view override returns (IVerifier) {
+        return _VERIFIER;
     }
 
     /// @inheritdoc IProofUpdatable
-    function update(bytes calldata proof, bytes calldata inputs) external {
-        uint256[] memory data = VERIFIER.verify(proof, inputs);
-        if (data.length != 1) revert InvalidDataLength();
+    function update(bytes calldata proof, bytes calldata inputs) external override {
+        uint256[] memory data = _VERIFIER.verify(proof, inputs);
+        require(data.length == 1, InvalidDataLength());
         uint256 newIndex = data[0];
 
-        // record the previous index over the elapsed interval before overwriting it
+        // Credit the elapsed time to the previous index.
         _twAvgState.write(uint32(block.timestamp), _index);
 
         _index = newIndex;
@@ -56,12 +71,12 @@ contract IdentityBeacon is IBeacon, IProofUpdatable {
     }
 
     /// @inheritdoc ITwAvg
-    function twAvg(uint32 secondsAgo) external view returns (uint256) {
+    function twAvg(uint32 secondsAgo) external view override returns (uint256) {
         return _twAvgState.timeWeightedAvg(secondsAgo, uint32(block.timestamp), _index);
     }
 
     /// @inheritdoc ITwAvg
-    function increaseCardinalityCap(uint16 newCap) external {
+    function increaseCardinalityCap(uint16 newCap) external override {
         _twAvgState.increaseCardinalityCap(newCap);
     }
 }

@@ -2,32 +2,30 @@
 pragma solidity 0.8.30;
 
 /// @title IPreprocessor
-/// @notice Interface for preprocessors that convert raw measurement data into predictions.
+/// @notice Converts raw measurements into a prediction.
 interface IPreprocessor {
-    /// @notice Thrown when measurementScale == 0 || measurementScale > type(uint256).max / WAD.
+    /// @notice The measurement scale is zero or exceeds type(uint256).max / WAD.
     error InvalidMeasurementScale();
 
-    /// @notice Thrown when the length of the measurement array does not match the expected length.
+    /// @notice The measurement array has an unsupported length.
     error InvalidMeasurementLength();
 
-    /// @notice Thrown when the measurement > type(uint256).max / WAD.
+    /// @notice A measurement exceeds the range this preprocessor accepts.
     error InvalidMeasurement();
 
-    /// @notice Thrown when the irrelevant class has the highest measurement value.
+    /// @notice The preprocessor classifies the measurement as irrelevant.
     error IrrelevantClassification();
 
     /// @notice Calculates a prediction from measurement data.
     /// @param measurement Measurement data.
-    /// @return prediction The prediction. Scaled by WAD.
+    /// @return prediction The WAD-scaled prediction.
     function calcPrediction(uint256[] memory measurement) external view returns (uint256);
 
-    /// @notice Returns the value measurements are expected to be scaled by.
-    /// @dev This value corresponds to 1 in the unscaled domain.
-    /// @return measurementScale The value measurements should be scaled by.
+    /// @notice Returns the raw measurement value that represents one.
+    /// @return measurementScale The input scale.
     function measurementScale() external view returns (uint256);
 
-    /// @notice Returns the expected length of the measurement array.
-    /// @dev Returns 0 if any length is valid.
-    /// @return measurementLength The expected length of the measurement array.
+    /// @notice Returns the fixed input length, or zero for variable-length input.
+    /// @return measurementLength The fixed length, or zero.
     function measurementLength() external view returns (uint256);
 }
