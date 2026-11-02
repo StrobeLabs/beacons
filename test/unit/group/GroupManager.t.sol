@@ -8,7 +8,7 @@ import { IGroupFn } from "src/interfaces/IGroupFn.sol";
 import { IMemberBeacon } from "src/interfaces/IMemberBeacon.sol";
 import { Q96, WAD } from "src/libraries/Constants.sol";
 import { DecodingVerifier } from "../../mocks/DecodingVerifier.sol";
-import { BaseTest } from "../../utils/BaseTest.sol";
+import { BaseTest } from "../../BaseTest.sol";
 
 contract GroupManagerTest is BaseTest {
     function test_MemberBeacon_Index_TracksLastAcceptedUpdate() public {

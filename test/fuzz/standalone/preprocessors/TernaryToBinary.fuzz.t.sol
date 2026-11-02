@@ -5,7 +5,7 @@ import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 
 import { TernaryToBinary } from "src/core/standalone/preprocessors/TernaryToBinary.sol";
 import { IPreprocessor } from "src/interfaces/IPreprocessor.sol";
-import { BaseTest } from "../../../utils/BaseTest.sol";
+import { BaseTest } from "../../../BaseTest.sol";
 
 contract TernaryToBinaryFuzzTest is BaseTest {
     using FixedPointMathLib for uint256;

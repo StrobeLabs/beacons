@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import { ContinuousAllocation } from "src/core/group/groupfns/ContinuousAllocation.sol";
 import { WAD } from "src/libraries/Constants.sol";
-import { BaseTest } from "../../../utils/BaseTest.sol";
+import { BaseTest } from "../../../BaseTest.sol";
 
 /// @notice Relevant mass scales the directional change. A report with zero relevant mass only applies decay.
 contract ContinuousAllocationTest is BaseTest {

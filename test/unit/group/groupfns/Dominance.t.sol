@@ -5,7 +5,7 @@ import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 
 import { Dominance } from "src/core/group/groupfns/Dominance.sol";
 import { ICallerBound } from "src/interfaces/ICallerBound.sol";
-import { BaseTest } from "../../../utils/BaseTest.sol";
+import { BaseTest } from "../../../BaseTest.sol";
 
 /// @notice Each relevant class adds its unconditional prediction score to its accumulator.
 contract DominanceTest is BaseTest {

@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import { RelativeDominance } from "src/core/group/groupfns/RelativeDominance.sol";
 import { ICallerBound } from "src/interfaces/ICallerBound.sol";
-import { BaseTest } from "../../../utils/BaseTest.sol";
+import { BaseTest } from "../../../BaseTest.sol";
 
 /// @notice Both accumulators use each relevant class's unconditional prediction score.
 contract RelativeDominanceTest is BaseTest {

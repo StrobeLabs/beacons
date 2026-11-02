@@ -7,7 +7,7 @@ import { CGBM } from "src/core/standalone/basefns/CGBM.sol";
 import { DGBM } from "src/core/standalone/basefns/DGBM.sol";
 import { ICallerBound } from "src/interfaces/ICallerBound.sol";
 import { WAD as _WAD } from "src/libraries/Constants.sol";
-import { BaseTest } from "../utils/BaseTest.sol";
+import { BaseTest } from "../BaseTest.sol";
 
 contract ComponentBindingTest is BaseTest {
     function test_dominance_Reverts_WhenCallerIsNotAuthorized() public {

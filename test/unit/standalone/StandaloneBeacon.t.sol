@@ -10,7 +10,7 @@ import { IBaseFn } from "src/interfaces/IBaseFn.sol";
 import { IPreprocessor } from "src/interfaces/IPreprocessor.sol";
 import { EXP_OVERFLOW, Q96, WAD } from "src/libraries/Constants.sol";
 import { DecodingVerifier } from "../../mocks/DecodingVerifier.sol";
-import { BaseTest } from "../../utils/BaseTest.sol";
+import { BaseTest } from "../../BaseTest.sol";
 
 contract StandaloneBeaconTest is BaseTest {
     function test_BoundedInitialization_DoesNotSnapToMidpointOnFirstUpdate() public {

@@ -6,7 +6,7 @@ import { IBeacon } from "src/interfaces/IBeacon.sol";
 import { IComposer } from "src/interfaces/IComposer.sol";
 import { WAD } from "src/libraries/Constants.sol";
 import { MockBeacon } from "../mocks/MockBeacon.sol";
-import { BaseTest } from "./BaseTest.sol";
+import { BaseTest } from "../BaseTest.sol";
 
 abstract contract CompositeBeaconFixture is BaseTest {
     address internal keeper = makeAddr("keeper");

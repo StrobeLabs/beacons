@@ -5,7 +5,7 @@ import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 
 import { DiscreteAllocation } from "src/core/group/groupfns/DiscreteAllocation.sol";
 import { WAD } from "src/libraries/Constants.sol";
-import { BaseTest } from "../../../utils/BaseTest.sol";
+import { BaseTest } from "../../../BaseTest.sol";
 
 /// @notice The winner's increment depends on its unconditional baseline probability.
 contract DiscreteAllocationTest is BaseTest {

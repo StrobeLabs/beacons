@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import { IdentityBeacon } from "src/core/identity/IdentityBeacon.sol";
 import { DecodingVerifier } from "../../mocks/DecodingVerifier.sol";
-import { BaseTest } from "../../utils/BaseTest.sol";
+import { BaseTest } from "../../BaseTest.sol";
 
 contract IdentityBeaconTwapTest is BaseTest {
     function test_Index_TracksLastAcceptedUpdate() public {

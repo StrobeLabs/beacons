@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import { Unbounded } from "src/core/standalone/transforms/Unbounded.sol";
 import { EXP_OVERFLOW, EXP_UNDERFLOW, WAD } from "src/libraries/Constants.sol";
-import { BaseTest } from "test/utils/BaseTest.sol";
+import { BaseTest } from "test/BaseTest.sol";
 
 contract UnboundedTest is BaseTest {
     function test_Reverts_ZeroInitialIndex() public {

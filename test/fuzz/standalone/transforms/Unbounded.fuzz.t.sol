@@ -5,7 +5,7 @@ import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 import { SafeCastLib } from "solady/src/utils/SafeCastLib.sol";
 import { Unbounded } from "src/core/standalone/transforms/Unbounded.sol";
 import { EXP_OVERFLOW, EXP_UNDERFLOW } from "src/libraries/Constants.sol";
-import { BaseTest } from "test/utils/BaseTest.sol";
+import { BaseTest } from "test/BaseTest.sol";
 
 contract UnboundedFuzzTest is BaseTest {
     using FixedPointMathLib for *;

@@ -5,7 +5,7 @@ import { FixedPointMathLib } from "solady/src/utils/FixedPointMathLib.sol";
 
 import { Identity } from "src/core/standalone/preprocessors/Identity.sol";
 import { IPreprocessor } from "src/interfaces/IPreprocessor.sol";
-import { BaseTest } from "../../../utils/BaseTest.sol";
+import { BaseTest } from "../../../BaseTest.sol";
 
 contract IdentityFuzzTest is BaseTest {
     uint256 public constant MAX_DYNAMIC_ARRAY_LENGTH = 1000;

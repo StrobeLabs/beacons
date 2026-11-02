@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import { Threshold } from "src/core/standalone/preprocessors/Threshold.sol";
 import { IPreprocessor } from "src/interfaces/IPreprocessor.sol";
 import { WAD } from "src/libraries/Constants.sol";
-import { BaseTest } from "../../../utils/BaseTest.sol";
+import { BaseTest } from "../../../BaseTest.sol";
 
 contract ThresholdFuzzTest is BaseTest {
     uint256 public constant MAX_DYNAMIC_ARRAY_LENGTH = 1000;

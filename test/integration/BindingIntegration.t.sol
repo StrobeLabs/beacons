@@ -12,7 +12,7 @@ import { Bounded } from "src/core/standalone/transforms/Bounded.sol";
 import { ICallerBound } from "src/interfaces/ICallerBound.sol";
 import { IMemberBeacon } from "src/interfaces/IMemberBeacon.sol";
 import { ECDSAVerifier } from "src/verifiers/ECDSA/ECDSAVerifier.sol";
-import { BaseTest } from "../utils/BaseTest.sol";
+import { BaseTest } from "../BaseTest.sol";
 
 contract BindingIntegrationTest is BaseTest {
     uint256 internal constant _WAD = 1e18;

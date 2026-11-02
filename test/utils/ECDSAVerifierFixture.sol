@@ -2,7 +2,7 @@
 pragma solidity 0.8.30;
 
 import { ECDSAVerifier } from "src/verifiers/ECDSA/ECDSAVerifier.sol";
-import { BaseTest } from "./BaseTest.sol";
+import { BaseTest } from "../BaseTest.sol";
 
 abstract contract ECDSAVerifierFixture is BaseTest {
     ECDSAVerifier public verifier;

@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 import { Bounded } from "src/core/standalone/transforms/Bounded.sol";
 import { EXP_OVERFLOW, EXP_UNDERFLOW, WAD } from "src/libraries/Constants.sol";
-import { BaseTest } from "test/utils/BaseTest.sol";
+import { BaseTest } from "test/BaseTest.sol";
 
 contract BoundedTest is BaseTest {
     /// @dev With maxIndex at the uint128 limit, the transform accepts the range and its maximum output fits.
