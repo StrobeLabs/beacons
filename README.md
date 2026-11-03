@@ -3,46 +3,36 @@
 Beacons publish an index and its update timestamp. Each beacon also exposes a time-weighted average of the index it
 tracks.
 
-## Set up
+## Usage
 
-Install [just](https://just.systems/man/en/packages.html) and Bun 1.4.2. From the repository root, run `just` to select
-the pinned Foundry release and fetch Solidity dependencies. Bun installs the lint and formatting tools.
+Install [Foundry](https://getfoundry.sh/) and [just](https://just.systems/man/en/packages.html), then run `just` to
+install dependencies.
 
-```sh
-just
-bun install --frozen-lockfile
+For linting and Git hooks, install Node.js 24 and [Bun](https://bun.com/) 1.4.2, then run
+`bun install --frozen-lockfile`.
+
+### Build and test
+
+```shell
+forge build
+just test-unit-integration   # unit and integration tests
+just test-fuzz               # fuzz tests
 ```
 
-## Build and test
+### Lint and format
 
-`forge build` compiles the contracts. `forge test` runs the test suite.
-
-Use `just full-check` to run Solhint, Forge formatting checks, and Prettier. Use `just full-write` to apply their fixes.
-The pre-commit hook formats staged files and applies Solidity lint fixes.
-
-Run either CI test group locally with the same fuzz settings.
-
-```sh
-FOUNDRY_PROFILE=ci just test-unit-integration
-FOUNDRY_PROFILE=ci just test-fuzz
+```shell
+just full-check
+just full-write
 ```
 
-## Deploy
+### Deploy
 
-Copy `.env.example` to `.env` and set the RPC URL for your chain. Set `ETHERSCAN_API_KEY` if you use `--verify`. Import
-the deployer into the Cast keystore under the name `devKey`.
+To deploy the factories in `script/DeployFactories.s.sol`, copy `.env.example` to `.env` and set the RPC URLs, plus
+`ETHERSCAN_API_KEY` for `--verify`. Import the deployer into the Cast keystore as `devKey`, then pass `base`,
+`base-sepolia`, `arbitrum`, or `arbitrum-sepolia` to `just deploy`, which broadcasts the deployment.
 
-```sh
+```shell
 cast wallet import devKey --interactive
+just deploy base-sepolia --verify
 ```
-
-Choose `base`, `base-sepolia`, `arbitrum`, or `arbitrum-sepolia`. Pass the contract name, chain, and constructor
-arguments to `just deploy`, which broadcasts the deployment. This example deploys the registry on Base Sepolia. Set
-`OWNER_ADDRESS` to the registry owner's address first.
-
-```sh
-just deploy BeaconRegistry base-sepolia "$OWNER_ADDRESS"
-```
-
-Use `just deploy factories <chain>` to deploy the factories listed in `script/DeployFactories.s.sol`. To deploy a
-bundled factory such as `IdentityFactory`, pass its contract name to `just deploy`.

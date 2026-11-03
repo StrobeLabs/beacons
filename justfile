@@ -1,32 +1,12 @@
-default:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    version=$(cat .foundry-version)
-    if ! forge --version 2>/dev/null | grep -Fxq "forge Version: ${version#v}"; then
-        export PATH="${FOUNDRY_DIR:-$HOME/.foundry}/bin:$PATH"
-        if ! command -v foundryup >/dev/null; then
-            curl -fsSL https://foundry.paradigm.xyz | bash
-        fi
-        foundryup --install "$version"
-    fi
+@default:
     forge install
 
-# Deploy a contract with its constructor arguments, or pass "factories" to run DeployFactories.
-# Supported chains: base, base-sepolia, arbitrum, arbitrum-sepolia. Pass --verify to verify the deployment.
-deploy contract-name chain *args:
+# Supported chains: base, base-sepolia, arbitrum, arbitrum-sepolia. Extra arguments, such as --verify, go to forge script.
+# Deploy the factories in script/DeployFactories.s.sol
+deploy chain *args:
     #!/usr/bin/env bash
     set -e
     source .env 2>/dev/null || true
-
-    verify_flag=""
-    constructor_args=()
-    for arg in {{args}}; do
-        if [ "$arg" = "--verify" ]; then
-            verify_flag="--verify"
-        else
-            constructor_args+=("$arg")
-        fi
-    done
 
     if ! cast wallet list | grep -q "devKey"; then
         echo "Error: devKey not found in cast wallet"
@@ -34,21 +14,15 @@ deploy contract-name chain *args:
         exit 1
     fi
 
-    if [ "{{contract-name}}" = "factories" ]; then
-        forge script script/DeployFactories.s.sol --rpc-url {{chain}} --account devKey --broadcast $verify_flag -vv
-    else
-        cmd=(forge create {{contract-name}} --rpc-url {{chain}} --account devKey --broadcast $verify_flag -vv)
-
-        if [ ${#constructor_args[@]} -gt 0 ]; then
-            cmd+=(--constructor-args "${constructor_args[@]}")
-        fi
-
-        "${cmd[@]}"
-    fi
+    forge script script/DeployFactories.s.sol --rpc-url {{chain}} --account devKey --broadcast {{args}} -vv
 
 FUZZ_SUITES := 'FuzzTest$'
 
-# Run the deterministic unit and integration suites
+# Build
+@build:
+    forge build
+
+# Run the unit and integration suites
 @test-unit-integration:
     forge test -vvv --no-match-contract '{{ FUZZ_SUITES }}'
 
