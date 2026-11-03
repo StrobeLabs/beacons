@@ -14,7 +14,7 @@ For linting and Git hooks, install Node.js 24 and [Bun](https://bun.com/) 1.4.2,
 ### Build and test
 
 ```shell
-forge build
+just build
 just test-unit-integration   # unit and integration tests
 just test-fuzz               # fuzz tests
 ```
