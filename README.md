@@ -34,5 +34,5 @@ To deploy the factories in `script/DeployFactories.s.sol`, copy `.env.example` t
 
 ```shell
 cast wallet import devKey --interactive
-just deploy base-sepolia --verify
+just deploy base-sepolia --verify $ETHERSCAN_API_KEY
 ```
